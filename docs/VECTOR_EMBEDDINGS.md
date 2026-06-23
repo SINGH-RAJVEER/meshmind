@@ -27,13 +27,14 @@ POSTGRES_DB=meshmind
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=your_password
 
-LLM_EMBEDDING_MODEL=text-embedding-004
-GEMINI_API_KEY=your_gemini_key
+OPENROUTER_API_KEY=your_openrouter_api_key
+OPENROUTER_EMBEDDING_MODEL=openai/text-embedding-3-small
+OPENROUTER_EMBEDDING_DIMENSIONS=768
 ```
 
 For local development, keep `POSTGRES_HOST=localhost`.
 
-If `LLM_BASE_URL` is omitted, the API uses `http://localhost:4000/v1`.
+For local development, keep `OPENROUTER_EMBEDDING_DIMENSIONS=768` unless you also update the `message_embeddings.embedding vector(768)` column.
 
 ## Table shape
 

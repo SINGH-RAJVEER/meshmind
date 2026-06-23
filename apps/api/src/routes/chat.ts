@@ -4,7 +4,7 @@ import { type Context, Hono } from "hono"
 import { getCurrentUser } from "../middleware/auth"
 import embeddingsService from "../services/embeddingsService"
 import { getSystemPrompt } from "../systemPrompt"
-import litellmManager from "../utils/litellmManager"
+import openRouterManager from "../utils/openRouterManager"
 
 const chatbotRouter = new Hono()
 const sseHeaders = {
@@ -169,7 +169,7 @@ chatbotRouter.post("/", getCurrentUser, async (c: Context) => {
                         )
                         const systemPrompt = getSystemPrompt(user_message, conversationHistory)
 
-                        for await (const chunk of litellmManager.streamChatResponse(
+                        for await (const chunk of openRouterManager.streamChatResponse(
                             user_message,
                             systemPrompt
                         )) {

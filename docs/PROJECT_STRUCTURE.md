@@ -18,7 +18,7 @@ Local dev preview is managed by Nix devenv. `just dev` starts PostgreSQL with pg
 - `src/routes/chat.ts` - chat streaming, history, and conversation deletion
 - `src/middleware/auth.ts` - authenticated user middleware
 - `src/services/embeddingsService.ts` - pgvector-backed semantic retrieval
-- `src/utils/litellmManager.ts` - OpenAI-compatible chat completion streaming helper
+- `src/utils/openRouterManager.ts` - OpenRouter chat completion streaming helper
 - `src/utils/embeddingsManager.ts` - OpenAI-compatible embedding generation helper
 
 ### `apps/web`

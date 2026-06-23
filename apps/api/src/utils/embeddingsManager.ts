@@ -1,20 +1,55 @@
 import OpenAI from "openai"
 
+const DEFAULT_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+const DEFAULT_OPENROUTER_EMBEDDING_MODEL = "openai/text-embedding-3-small"
+const DEFAULT_EMBEDDING_DIMENSIONS = 768
+
 const stripTrailingSlash = (value: string) => value.replace(/\/+$/, "")
 
-const resolveLlmBaseUrl = () => {
-    const configuredValue = process.env["LLM_BASE_URL"]?.trim()
+const resolveOpenRouterBaseUrl = () => {
+    const configuredValue = process.env["OPENROUTER_BASE_URL"]?.trim()
 
     if (configuredValue) {
         return stripTrailingSlash(configuredValue)
     }
 
-    return "http://localhost:4000/v1"
+    return DEFAULT_OPENROUTER_BASE_URL
+}
+
+const resolveOpenRouterHeaders = () => {
+    const siteUrl = process.env["OPENROUTER_SITE_URL"] || process.env["FRONTEND_URL"]
+    const appTitle = process.env["OPENROUTER_APP_TITLE"] || "MeshMind"
+
+    return {
+        ...(siteUrl ? { "HTTP-Referer": siteUrl } : {}),
+        "X-OpenRouter-Title": appTitle,
+        "User-Agent": "meshmind-embeddings/1.0",
+    }
+}
+
+const resolveOpenRouterApiKey = () => {
+    return process.env["OPENROUTER_API_KEY"] || "missing-openrouter-api-key"
+}
+
+const resolveEmbeddingDimensions = () => {
+    const configuredDimensions = process.env["OPENROUTER_EMBEDDING_DIMENSIONS"]
+
+    if (!configuredDimensions) {
+        return DEFAULT_EMBEDDING_DIMENSIONS
+    }
+
+    const dimensions = parseInt(configuredDimensions, 10)
+
+    if (!Number.isFinite(dimensions) || dimensions <= 0) {
+        return DEFAULT_EMBEDDING_DIMENSIONS
+    }
+
+    return dimensions
 }
 
 const toErrorMessage = (err: unknown, baseURL: string) => {
     if (err && typeof err === "object" && "status" in err && err.status === 404) {
-        return `Embedding endpoint returned 404. Check LLM_BASE_URL (current: ${baseURL}) and confirm an OpenAI-compatible server with embeddings is running there.`
+        return `OpenRouter embedding endpoint returned 404. Check OPENROUTER_BASE_URL (current: ${baseURL}) and confirm the selected embedding model is available.`
     }
 
     if (err instanceof Error) {
@@ -27,27 +62,28 @@ const toErrorMessage = (err: unknown, baseURL: string) => {
 class EmbeddingsManager {
     private client: OpenAI
     private embeddingModel: string
+    private embeddingDimensions: number
     private baseURL: string
 
     constructor() {
-        const apiKey = process.env["GEMINI_API_KEY"] || "not-needed"
-        const baseURL = resolveLlmBaseUrl()
+        const baseURL = resolveOpenRouterBaseUrl()
 
-        this.embeddingModel = process.env["LLM_EMBEDDING_MODEL"] || "text-embedding-004"
+        this.embeddingModel =
+            process.env["OPENROUTER_EMBEDDING_MODEL"] || DEFAULT_OPENROUTER_EMBEDDING_MODEL
+        this.embeddingDimensions = resolveEmbeddingDimensions()
 
         this.baseURL = baseURL
 
         this.client = new OpenAI({
-            apiKey,
+            apiKey: resolveOpenRouterApiKey(),
             baseURL,
-            defaultHeaders: {
-                "User-Agent": "meshmind-embeddings/1.0",
-            },
+            defaultHeaders: resolveOpenRouterHeaders(),
         })
 
-        console.log(`Embeddings Manager initialized`)
+        console.log("OpenRouter Embeddings Manager initialized")
         console.log(`Base URL: ${baseURL}`)
         console.log(`Embedding Model: ${this.embeddingModel}`)
+        console.log(`Embedding Dimensions: ${this.embeddingDimensions}`)
     }
 
     /**
@@ -59,6 +95,7 @@ class EmbeddingsManager {
             const response = await this.client.embeddings.create({
                 model: this.embeddingModel,
                 input: text,
+                dimensions: this.embeddingDimensions,
             })
 
             const embedding = response.data[0]
@@ -84,6 +121,7 @@ class EmbeddingsManager {
             const response = await this.client.embeddings.create({
                 model: this.embeddingModel,
                 input: texts,
+                dimensions: this.embeddingDimensions,
             })
 
             if (response.data && response.data.length > 0) {
@@ -101,7 +139,7 @@ class EmbeddingsManager {
 
     /**
      * Prepare text for embedding by cleaning and truncating if necessary
-     * Gemini text-embedding-004 supports up to ~20,000 tokens
+     * Keep text chunks conservative so embedding providers can process them reliably.
      */
     prepareTextForEmbedding(text: string, maxLength: number = 8000): string {
         // Remove excessive whitespace and newlines

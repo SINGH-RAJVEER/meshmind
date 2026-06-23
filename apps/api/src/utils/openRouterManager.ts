@@ -1,62 +1,77 @@
 import OpenAI from "openai"
 
+const DEFAULT_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
+
 const stripTrailingSlash = (value: string) => value.replace(/\/+$/, "")
 
-const resolveLlmBaseUrl = () => {
-    const configuredValue = process.env["LLM_BASE_URL"]?.trim()
+const resolveOpenRouterBaseUrl = () => {
+    const configuredValue = process.env["OPENROUTER_BASE_URL"]?.trim()
 
     if (configuredValue) {
         return stripTrailingSlash(configuredValue)
     }
 
-    return "http://localhost:4000/v1"
+    return DEFAULT_OPENROUTER_BASE_URL
+}
+
+const resolveOpenRouterHeaders = () => {
+    const siteUrl = process.env["OPENROUTER_SITE_URL"] || process.env["FRONTEND_URL"]
+    const appTitle = process.env["OPENROUTER_APP_TITLE"] || "MeshMind"
+
+    return {
+        ...(siteUrl ? { "HTTP-Referer": siteUrl } : {}),
+        "X-OpenRouter-Title": appTitle,
+        "User-Agent": "meshmind-api/1.0",
+    }
+}
+
+const resolveOpenRouterApiKey = () => {
+    return process.env["OPENROUTER_API_KEY"] || "missing-openrouter-api-key"
+}
+
+export const resolveOpenRouterModel = () => {
+    return process.env["OPENROUTER_MODEL"] || DEFAULT_OPENROUTER_MODEL
 }
 
 const toErrorMessage = (err: unknown, baseURL: string) => {
     if (err && typeof err === "object" && "status" in err && err.status === 404) {
-        return `LLM endpoint returned 404. Check LLM_BASE_URL (current: ${baseURL}) and confirm an OpenAI-compatible server is running there.`
+        return `OpenRouter endpoint returned 404. Check OPENROUTER_BASE_URL (current: ${baseURL}) and confirm the selected OpenRouter model is available.`
     }
 
     if (err instanceof Error) {
         return err.message
     }
 
-    return "Unknown LLM error"
+    return "Unknown OpenRouter error"
 }
 
-class LiteLLMManager {
+class OpenRouterManager {
     private client: OpenAI
     private baseURL: string
 
     constructor() {
-        const apiKey = process.env["GROQ_API_KEY"] || "not-needed"
-        const baseURL = resolveLlmBaseUrl()
-        const defaultModel = process.env["LLM_MODEL"] || "gpt-3.5-turbo"
+        const baseURL = resolveOpenRouterBaseUrl()
+        const defaultModel = resolveOpenRouterModel()
 
         this.baseURL = baseURL
 
         this.client = new OpenAI({
-            apiKey,
+            apiKey: resolveOpenRouterApiKey(),
             baseURL,
-            defaultHeaders: {
-                "User-Agent": "meshmind-api/1.0",
-            },
+            defaultHeaders: resolveOpenRouterHeaders(),
         })
 
-        console.log(`LiteLLM Manager initialized`)
+        console.log("OpenRouter Manager initialized")
         console.log(`Base URL: ${baseURL}`)
         console.log(`Default Model: ${defaultModel}`)
     }
 
-    /**
-     * Send a message and get a streaming response
-     * Yields chunks of text as they arrive from the model
-     */
     async *streamChatResponse(
         userMessage: string,
         systemPrompt: string
     ): AsyncGenerator<string, void, unknown> {
-        const model = process.env["LLM_MODEL"] || "gpt-3.5-turbo"
+        const model = resolveOpenRouterModel()
 
         try {
             const stream = await this.client.chat.completions.create({
@@ -89,12 +104,8 @@ class LiteLLMManager {
         }
     }
 
-    /**
-     * Get complete chat response (non-streaming)
-     * Useful for fallback or when streaming is not needed
-     */
     async getChatResponse(userMessage: string, systemPrompt: string): Promise<string> {
-        const model = process.env["LLM_MODEL"] || "gpt-3.5-turbo"
+        const model = resolveOpenRouterModel()
 
         try {
             const response = await this.client.chat.completions.create({
@@ -130,4 +141,4 @@ class LiteLLMManager {
     }
 }
 
-export default new LiteLLMManager()
+export default new OpenRouterManager()

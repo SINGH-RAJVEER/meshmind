@@ -1,6 +1,6 @@
 # MeshMind - Universal LLM Chat Interface
 
-MeshMind is an LLM-agnostic AI chat application built as a Bun monorepo. It connects to chat and embedding models through LiteLLM or any other OpenAI-compatible endpoint, while PostgreSQL, Drizzle, and pgvector handle persistence and semantic retrieval.
+MeshMind is an LLM-agnostic AI chat application built as a Bun monorepo. It connects to chat and embedding models through OpenRouter's OpenAI-compatible API, while PostgreSQL, Drizzle, and pgvector handle persistence and semantic retrieval.
 
 ## Stack
 
@@ -19,7 +19,7 @@ MeshMind is an LLM-agnostic AI chat application built as a Bun monorepo. It conn
 
 ## Features
 
-- Any Model, One Interface: connect to OpenAI-compatible endpoints via LiteLLM and switch providers easily.
+- Any Model, One Interface: connect to OpenRouter models through one OpenAI-compatible endpoint.
 - Streaming Chat UX: receive real-time assistant responses through Server-Sent Events.
 - Authenticated Sessions: Better Auth handles email/password and OAuth-backed sessions.
 - Semantic Retrieval: pgvector stores message embeddings for relevant conversation context.
@@ -43,8 +43,7 @@ All persisted application data lives in PostgreSQL:
 
 - Bun
 - Nix devenv for the full local stack
-- LiteLLM or another OpenAI-compatible endpoint
-- Gemini API key if using `text-embedding-004`
+- OpenRouter API key
 
 ## Local setup
 
@@ -100,17 +99,18 @@ Important backend variables:
 - `POSTGRES_USER`
 - `POSTGRES_PASSWORD`
 - `BETTER_AUTH_SECRET`
-- `LLM_MODEL`
-- `LLM_EMBEDDING_MODEL`
-- `LLM_BASE_URL`
+- `OPENROUTER_API_KEY`
+- `OPENROUTER_MODEL`
+- `OPENROUTER_EMBEDDING_MODEL`
+- `OPENROUTER_BASE_URL`
 
-If `LLM_BASE_URL` is omitted, the API defaults to `http://localhost:4000/v1`.
+If `OPENROUTER_BASE_URL` is omitted, the API defaults to `https://openrouter.ai/api/v1`.
 
 ## Documentation
 
 - [Project Structure](docs/PROJECT_STRUCTURE.md) - Architecture, scripts, and services
 - [Nix Devenv](docs/NIX_DEVENV.md) - Local development stack
-- [LiteLLM Setup](docs/LITELLM_SETUP.md) - LLM provider configuration and environment setup
+- [OpenRouter Setup](docs/OPENROUTER_SETUP.md) - model provider configuration and environment setup
 - [Authentication](docs/AUTHENTICATION.md) - Auth system, OAuth, and API endpoints
 - [Vector Embeddings](docs/VECTOR_EMBEDDINGS.md) - Semantic retrieval with pgvector
 

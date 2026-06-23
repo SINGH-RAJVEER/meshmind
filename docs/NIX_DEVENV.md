@@ -33,7 +33,7 @@ FRONTEND_URL=http://localhost:5173
 VITE_API_URL=http://localhost:8000
 ```
 
-Keep OAuth and LLM provider secrets in the root `.env` file. The process manager and Bun scripts load it at runtime when it exists.
+Keep OAuth and OpenRouter secrets in the root `.env` file. The process manager and Bun scripts load it at runtime when it exists.
 
 ## Commands
 
