@@ -2,6 +2,8 @@
 
 MeshMind uses a Nix-backed devenv for local development.
 
+With direnv enabled in your shell, run `direnv allow` once from the repository root. The development environment then loads when you enter the project.
+
 ## Start the stack
 
 ```bash
