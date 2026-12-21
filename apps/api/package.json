@@ -11,6 +11,7 @@
         "embeddings:backfill": "bun --env-file=../../.env src/scripts/backfillEmbeddings.ts"
     },
     "dependencies": {
+        "@meshmind/types": "workspace:*",
         "@better-auth/drizzle-adapter": "1.5.3",
         "@meshmind/database": "workspace:*",
         "better-auth": "^1.5.3",

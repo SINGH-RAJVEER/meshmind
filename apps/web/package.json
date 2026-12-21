@@ -11,6 +11,9 @@
         "clean": "rm -rf dist"
     },
     "dependencies": {
+        "@fontsource-variable/dm-sans": "^5.3.1",
+        "@fontsource-variable/fraunces": "^5.3.2",
+        "@meshmind/types": "workspace:*",
         "@solidjs/router": "^0.13.3",
         "axios": "^1.8.2",
         "lucide-solid": "^0.542.0",
@@ -23,6 +26,6 @@
         "tailwindcss": "^3.4.3",
         "tailwindcss-animate": "^1.0.7",
         "vite": "^5.1.4",
-        "vite-plugin-solid": "^0.5.0"
+        "vite-plugin-solid": "^2.11.0"
     }
 }
