@@ -4,6 +4,8 @@ MeshMind uses a Nix-backed devenv for local development.
 
 With direnv enabled in your shell, run `direnv allow` once from the repository root. The development environment then loads when you enter the project.
 
+The shell pins Bun 1.5.0 through an override in `devenv.nix`, because nixpkgs does not package it yet. Remove the override once it does. Node.js is not required.
+
 ## Start the stack
 
 ```bash

@@ -1,15 +1,12 @@
 {
     "name": "@meshmind/types",
     "version": "1.0.0",
-    "main": "./dist/index.js",
-    "types": "./dist/index.d.ts",
-    "scripts": {
-        "build": "tsc",
-        "dev": "tsc --watch",
-        "type-check": "tsc --noEmit",
-        "clean": "rm -rf dist"
+    "private": true,
+    "type": "module",
+    "exports": {
+        ".": "./src/index.ts"
     },
-    "devDependencies": {
-        "typescript": "^5.6.0"
+    "scripts": {
+        "type-check": "bun check"
     }
 }

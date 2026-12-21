@@ -1,18 +1,8 @@
 {
     "extends": "../../tsconfig.json",
     "compilerOptions": {
-        "module": "commonjs",
-        "outDir": "./dist",
-        "rootDir": "./src",
-        "moduleResolution": "node",
-        "allowImportingTsExtensions": false,
-        "verbatimModuleSyntax": false,
-        "noEmit": false,
-        "declaration": true,
-        "declarationMap": true,
-        "sourceMap": true,
-        "types": ["node"]
+        "lib": ["ESNext"],
+        "types": ["bun"]
     },
-    "include": ["src/**/*"],
-    "exclude": ["node_modules", "dist"]
+    "include": ["src"]
 }

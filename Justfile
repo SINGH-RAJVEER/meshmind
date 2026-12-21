@@ -23,6 +23,9 @@ lint:
 format:
     bun run format
 
+test:
+    bun run test
+
 type-check:
     bun run type-check
 
@@ -35,6 +38,9 @@ api-dev:
 api-build:
     cd apps/api && bun run build
 
+api-build-jit:
+    cd apps/api && bun run build:jit
+
 api-start:
     cd apps/api && bun run start
 
@@ -46,18 +52,6 @@ web-build:
 
 web-preview:
     cd apps/web && bun run preview
-
-types-build:
-    cd packages/types && bun run build
-
-types-dev:
-    cd packages/types && bun run dev
-
-db-build:
-    cd packages/database && bun run build
-
-db-dev:
-    cd packages/database && bun run dev
 
 db-generate:
     bun run --filter=@meshmind/database db:generate

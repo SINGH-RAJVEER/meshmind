@@ -1,6 +1,33 @@
 { pkgs, lib, config, ... }:
 
 let
+  # nixpkgs does not package Bun 1.5 yet. Remove this override once it does.
+  bunVersion = "1.5.0";
+  bunRelease =
+    asset: hash:
+    pkgs.fetchurl {
+      url = "https://github.com/oven-sh/bun/releases/download/bun-v${bunVersion}/${asset}.zip";
+      inherit hash;
+    };
+  bunSources = {
+    "x86_64-linux" = bunRelease "bun-linux-x64-baseline" "sha256-leV+7L4V1FcLA1O60Onu4zZWyKTlM67oZ3ga2+LacB0=";
+    "aarch64-linux" = bunRelease "bun-linux-aarch64" "sha256-JPAjC8twdHz0iSAZeiK6TgV9Z2NjgaOnZLanf3Bi8Vk=";
+    "aarch64-darwin" = bunRelease "bun-darwin-aarch64" "sha256-8ZTCyXwYzzseVbW+hrzG8x2PthThltomaYbfRAJ+bmc=";
+  };
+  bunSource =
+    bunSources.${pkgs.stdenv.hostPlatform.system}
+      or (throw "Unsupported system: ${pkgs.stdenv.hostPlatform.system}");
+  bunPackage = pkgs.bun.overrideAttrs (_: {
+    version = bunVersion;
+    src = bunSource;
+  });
+  # Nix patches Bun to load glibc from /nix/store. Compiled executables embed this
+  # unpatched copy instead, so that they also run on machines without Nix.
+  bunCompileRuntime = pkgs.runCommand "bun-compile-runtime-${bunVersion}" { } ''
+    ${pkgs.unzip}/bin/unzip -j ${bunSource} '*/bun' -d .
+    install -Dm 755 bun $out/bun
+  '';
+
   postgresPackage = pkgs.postgresql_18.withPackages (extensions: [
     extensions.pgvector
   ]);
@@ -12,8 +39,7 @@ in
   dotenv.enable = true;
 
   packages = with pkgs; [
-    bun
-    nodejs_24
+    bunPackage
     just
     git
     curl
@@ -23,6 +49,8 @@ in
   ];
 
   env = {
+    BUN_COMPILE_RUNTIME = "${bunCompileRuntime}/bun";
+
     PGDATA = lib.mkForce (config.env.DEVENV_STATE + "/postgres-18");
     POSTGRES_HOST = lib.mkDefault "localhost";
     POSTGRES_PORT = lib.mkDefault "5432";

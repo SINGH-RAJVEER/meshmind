@@ -2,9 +2,9 @@
 
 MeshMind is organized as an LLM-agnostic chat platform with a web client, an authenticated API, and shared database tooling.
 
-The repository is a Bun workspace orchestrated by Nx. Root commands such as `bun run build`, `bun run lint`, `bun run type-check`, and `bun run dev` delegate to Nx, which discovers package scripts from `apps/*` and `packages/*` and applies the target dependency rules in `nx.json`.
+The repository is a Bun workspace. Root `dev`, `build`, `type-check`, and `clean` scripts use `bun run --filter` to run the matching script in each package. Linting, formatting, and tests run once from the root. Workspace packages export their TypeScript source, so they need no build step.
 
-TypeScript compiler defaults live in the root `tsconfig.json`. App and package TypeScript configs extend it and keep only their local JSX and output settings. The shared config owns strictness, path aliases, bundler-style resolution defaults, and additional safety checks such as unchecked indexed access and side-effect import validation.
+TypeScript compiler defaults live in the root `tsconfig.json`. App and package TypeScript configs extend it and keep only their local JSX, library, and type settings. The shared config owns strictness, bundler-style resolution defaults, and additional safety checks such as unchecked indexed access and side-effect import validation.
 
 Local dev preview is managed by Nix devenv. `just dev` starts PostgreSQL 18 with pgvector, applies versioned Drizzle migrations, and runs the API and web app through the processes defined in `devenv.nix`.
 
@@ -69,7 +69,7 @@ MeshMind stores all persisted data in PostgreSQL:
 
 ## Code quality
 
-All packages use Biome for linting and formatting through the root `biome.json`.
+Bun provides the type checker, linter, and formatter. Lint and format options live in the root `bunfig.toml`. See [BUN_TOOLCHAIN.md](./BUN_TOOLCHAIN.md).
 
 ```bash
 bun run lint
@@ -106,6 +106,7 @@ POSTGRES_PASSWORD=your_password
 
 Related setup guides:
 
+- [BUN_TOOLCHAIN.md](./BUN_TOOLCHAIN.md)
 - [AUTHENTICATION.md](./AUTHENTICATION.md)
 - [NIX_DEVENV.md](./NIX_DEVENV.md)
 - [VECTOR_EMBEDDINGS.md](./VECTOR_EMBEDDINGS.md)
