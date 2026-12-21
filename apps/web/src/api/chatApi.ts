@@ -1,3 +1,4 @@
+import type { Conversation } from "../store/chatStore"
 import axiosInstance from "./axiosInstance"
 
 export interface ChatStreamEvent {
@@ -20,8 +21,10 @@ export const parseSseChunk = (input: string): { events: ChatStreamEvent[]; remai
 }
 
 export const fetchChatHistory = async () => {
-    const response = await axiosInstance.get("/chat/history")
-    return response.data.history
+    const response = await axiosInstance.get<{ history: Conversation[]; defaultModel: string }>(
+        "/chat/history"
+    )
+    return response.data
 }
 
 /**
@@ -31,9 +34,11 @@ export const fetchChatHistory = async () => {
 export const sendMessageStream = async function* ({
     message,
     conversationId,
+    model,
 }: {
     message: string
     conversationId?: string
+    model?: string
 }): AsyncGenerator<ChatStreamEvent> {
     try {
         const response = await fetch(
@@ -47,6 +52,7 @@ export const sendMessageStream = async function* ({
                 body: JSON.stringify({
                     user_message: message,
                     conversation_id: conversationId,
+                    model,
                 }),
             }
         )

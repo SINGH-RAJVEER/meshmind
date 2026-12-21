@@ -8,7 +8,7 @@ export const useFetchChatHistory = () => {
 
     const [data, { refetch, mutate }] = createResource(async () => {
         const data = await fetchChatHistory()
-        setChatHistory(data)
+        setChatHistory(data.history)
         return data
     })
 
@@ -29,10 +29,12 @@ export const useSendMessageStream = () => {
     const mutate = async ({
         message,
         conversationId,
+        model,
         onChunk,
     }: {
         message: string
         conversationId?: string
+        model?: string
         onChunk: (chunk: string) => void
     }) => {
         setIsPending(true)
@@ -47,6 +49,7 @@ export const useSendMessageStream = () => {
             for await (const event of sendMessageStream({
                 message,
                 conversationId,
+                model,
             })) {
                 if (event.type === "text") {
                     const content = event.content || ""

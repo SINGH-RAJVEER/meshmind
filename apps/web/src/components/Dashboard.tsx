@@ -1,383 +1,329 @@
+import type { CatalogModel } from "@meshmind/types"
 import {
-    Bot,
-    Loader,
-    LogOut,
-    MessageSquareText,
-    PanelLeftClose,
-    PanelLeftOpen,
+    ArrowUp,
+    ChevronDown,
+    Copy,
+    FileText,
+    Lightbulb,
+    LoaderCircle,
+    Menu,
+    PenLine,
     Plus,
-    Send,
-    Trash2,
 } from "lucide-solid"
-import { createEffect, createSignal, For, onMount, Show } from "solid-js"
-import { useDeleteChat, useFetchChatHistory, useSendMessageStream } from "../hooks/useChat"
-import { useLogout } from "../hooks/useLogout"
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js"
+import { useFetchChatHistory, useSendMessageStream } from "../hooks/useChat"
 import { useAuthStore } from "../store/authStore"
 import { useChatStore } from "../store/chatStore"
 import Attachments from "./Attachments"
+import { Mesh } from "./Brand"
+import ChatNavigation from "./ChatNavigation"
 import MarkdownContent from "./MarkdownContent"
+import { label } from "./ModelDetails"
+import ModelExplorer from "./ModelExplorer"
+import { PublisherMark } from "./PublisherMark"
 import ThemeToggle from "./ThemeToggle"
+import { toast } from "./Toast"
 import { Button } from "./ui/button"
-import { Input } from "./ui/input"
-import { Separator } from "./ui/separator"
-import { Sidebar } from "./ui/sidebar"
+import "./dashboard.css"
+
+const suggestions = [
+    {
+        icon: FileText,
+        title: "Summarize notes",
+        prompt: "Summarize my notes and highlight the key decisions.",
+    },
+    { icon: Lightbulb, title: "Explore an idea", prompt: "Help me think through this idea: " },
+    { icon: PenLine, title: "Draft a message", prompt: "Draft a short message about " },
+]
+
+async function copyMessage(text: string) {
+    try {
+        await navigator.clipboard.writeText(text)
+        toast.success("Response copied")
+    } catch {
+        toast.error("Select the text to copy it manually.")
+    }
+}
 
 function Dashboard() {
-    const { chatHistory, selectedConversation, setSelectedConversation, loading } = useChatStore()
+    const { selectedConversation, setSelectedConversation, loading } = useChatStore()
     const { user } = useAuthStore()
-
-    let chatEndRef: HTMLDivElement | undefined
     const [prompt, setPrompt] = createSignal("")
+    const [exploring, setExploring] = createSignal(false)
+    const [model, setModel] = createSignal<CatalogModel>()
     const [attachmentBusy, setAttachmentBusy] = createSignal(false)
-    const [sidebarCollapsed, setSidebarCollapsed] = createSignal(
-        typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches
-    )
-    const [streamingMessage, setStreamingMessage] = createSignal("")
-
-    const { mutate: sendMessage, isPending: isMutationPending } = useSendMessageStream()
-    const { refetch: refetchChatHistory } = useFetchChatHistory()
-    const { mutate: logout } = useLogout()
-    const { mutate: deleteChat } = useDeleteChat()
-
-    onMount(() => {
-        refetchChatHistory()
-    })
+    const [collapsed, setCollapsed] = createSignal(false)
+    const [pending, setPending] = createSignal("")
+    const [stream, setStream] = createSignal("")
+    const { mutate: sendMessage } = useSendMessageStream()
+    const { data, refetch } = useFetchChatHistory()
+    const busy = () => attachmentBusy() || loading()
+    const modelId = () => model()?.id || (!data.error && data()?.defaultModel) || ""
+    const publisher = () => modelId().replace(/^~/, "").split("/")[0] || "openrouter"
+    const modelName = () => {
+        const chosen = model()
+        if (chosen) return label(chosen)
+        return (
+            modelId()
+                .split("/")
+                .pop()
+                ?.replace(/:free$/, "")
+                .replaceAll("-", " ")
+                .replace(/\b[a-z]/g, (c) => c.toUpperCase()) || "Default model"
+        )
+    }
+    const messages = () => selectedConversation()?.messages ?? []
+    const empty = () => !messages().length && !pending()
+    const narrow = window.matchMedia("(max-width: 767px)")
+    const [mobile, setMobile] = createSignal(narrow.matches)
+    let drawer: HTMLDialogElement | undefined
+    let input!: HTMLTextAreaElement
+    let thread: HTMLDivElement | undefined
+    const resize = () => setMobile(narrow.matches)
+    narrow.addEventListener("change", resize)
+    onCleanup(() => narrow.removeEventListener("change", resize))
 
     createEffect(() => {
-        if (chatEndRef) {
-            chatEndRef.scrollIntoView({ behavior: "smooth" })
-        }
+        prompt()
+        input.style.height = "auto"
+        input.style.height = input.scrollHeight + "px"
+    })
+    createEffect(() => {
+        messages()
+        pending()
+        stream()
+        if (thread) thread.scrollTop = thread.scrollHeight
     })
 
-    const handleSendMessage = async (e: Event) => {
-        e.preventDefault()
-        const currentPrompt = prompt().trim()
-        if (!currentPrompt || attachmentBusy() || loading() || isMutationPending()) return
-
+    const submit = async (event: Event) => {
+        event.preventDefault()
+        const message = prompt().trim()
+        if (!message || busy()) return
+        setPending(message)
         setPrompt("")
-        setStreamingMessage("")
-
         try {
             await sendMessage({
-                message: currentPrompt,
+                message,
+                model: model()?.id,
                 conversationId: selectedConversation()?.id,
-                onChunk: (chunk: string) => {
-                    setStreamingMessage((prev) => prev + chunk)
-                },
+                onChunk: (chunk) => setStream((prev) => prev + chunk),
             })
-            setStreamingMessage("")
-            await refetchChatHistory()
         } catch {
-            setStreamingMessage("")
+            setPrompt(message)
+            return
+        } finally {
+            setPending("")
+            setStream("")
+            if (!mobile()) input.focus()
         }
+        await refetch()
     }
 
-    const startNewConversation = () => {
+    function start() {
         setSelectedConversation(null)
         setPrompt("")
-        setStreamingMessage("")
+        input.focus()
     }
 
-    const handleDeleteChat = (e: Event, chatId: string) => {
-        e.stopPropagation()
-        deleteChat(chatId)
-    }
-
-    const conversationTitle = () =>
-        selectedConversation()?.messages[0]?.user_message || "New conversation"
-
-    const userInitials = () => user()?.username.slice(0, 2).toUpperCase() || "MM"
+    const navigation = () => (
+        <ChatNavigation
+            collapsed={!mobile() && collapsed()}
+            busy={busy()}
+            mobile={mobile()}
+            toggle={() => (mobile() ? drawer?.close() : setCollapsed((prev) => !prev))}
+            start={start}
+            openModels={() => setExploring(true)}
+        />
+    )
 
     return (
-        <div className="flex h-[100dvh] overflow-hidden bg-background text-foreground">
-            <Sidebar
-                collapsed={sidebarCollapsed()}
-                onCollapse={() => setSidebarCollapsed((prev) => !prev)}
-            >
-                <div className="flex h-full flex-col">
-                    <div className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-3">
-                        <Show
-                            when={!sidebarCollapsed()}
-                            fallback={
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="mx-auto text-sidebar-foreground"
-                                    onClick={() => setSidebarCollapsed(false)}
-                                    aria-label="Expand sidebar"
-                                >
-                                    <PanelLeftOpen />
-                                </Button>
-                            }
-                        >
-                            <div className="flex w-full items-center gap-2.5">
-                                <span className="font-wordmark flex-1 text-xl font-semibold tracking-[-0.04em]">
-                                    MeshMind
-                                </span>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-sidebar-foreground"
-                                    onClick={() => setSidebarCollapsed(true)}
-                                    aria-label="Collapse sidebar"
-                                >
-                                    <PanelLeftClose />
-                                </Button>
-                            </div>
-                        </Show>
-                    </div>
-
-                    <div className="p-3">
+        <div class="chat-shell">
+            <Show when={mobile()} fallback={navigation()}>
+                <dialog
+                    class="chat-drawer"
+                    aria-label="Chat navigation"
+                    ref={drawer}
+                    onClick={(e) => {
+                        if (e.target === drawer) drawer?.close()
+                    }}
+                >
+                    {navigation()}
+                </dialog>
+            </Show>
+            <main class="chat-main" classList={{ "empty-chat": empty() }}>
+                <header class="chat-header">
+                    <Show when={mobile()}>
                         <Button
-                            onClick={startNewConversation}
-                            variant={sidebarCollapsed() ? "ghost" : "default"}
-                            size={sidebarCollapsed() ? "icon" : "default"}
-                            className={sidebarCollapsed() ? "w-full" : "w-full justify-start"}
+                            size="icon"
+                            variant="ghost"
+                            aria-label="Open navigation"
+                            onClick={() => drawer?.showModal()}
+                        >
+                            <Menu />
+                        </Button>
+                    </Show>
+                    <h1 class="truncate font-medium">
+                        {messages()[0]?.user_message || "New conversation"}
+                    </h1>
+                    <Show when={mobile()}>
+                        <Button
+                            variant="ghost"
+                            size="icon"
                             aria-label="New chat"
+                            disabled={busy()}
+                            onClick={start}
                         >
                             <Plus />
-                            <Show when={!sidebarCollapsed()}>New chat</Show>
                         </Button>
-                    </div>
-
-                    <Show when={!sidebarCollapsed()}>
-                        <Separator />
-                        <div className="flex min-h-0 flex-1 flex-col px-3 py-4">
-                            <div className="mb-2 flex items-center justify-between px-2">
-                                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                                    Recent
-                                </p>
-                                <span className="text-xs tabular-nums text-muted-foreground">
-                                    {chatHistory().length}
-                                </span>
-                            </div>
-                            <div className="space-y-1 overflow-y-auto">
-                                <For
-                                    each={chatHistory()}
-                                    fallback={
-                                        <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-                                            Your conversations will appear here.
-                                        </p>
-                                    }
-                                >
-                                    {(chat) => (
-                                        <div className="group relative">
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                className={`h-auto min-h-9 w-full items-start justify-start overflow-hidden py-2 pr-9 font-normal ${
-                                                    selectedConversation()?.id === chat.id
-                                                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                                                        : ""
-                                                }`}
-                                                onClick={() => setSelectedConversation(chat)}
-                                            >
-                                                <MessageSquareText className="mt-0.5 shrink-0" />
-                                                <span className="min-w-0 flex-1 text-left">
-                                                    <span className="block truncate">
-                                                        {chat.messages[0]?.user_message ||
-                                                            "New chat"}
-                                                    </span>
-                                                    <Show when={chat.summary}>
-                                                        {(summary) => (
-                                                            <span className="mt-0.5 line-clamp-2 whitespace-normal text-left text-xs leading-4 text-muted-foreground">
-                                                                {summary()}
-                                                            </span>
-                                                        )}
-                                                    </Show>
-                                                </span>
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon"
-                                                className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive focus:opacity-100 group-hover:opacity-100"
-                                                onClick={(e) => handleDeleteChat(e, chat.id)}
-                                                aria-label="Delete conversation"
-                                            >
-                                                <Trash2 />
-                                            </Button>
-                                        </div>
-                                    )}
-                                </For>
-                            </div>
-                        </div>
                     </Show>
-
-                    <div className="mt-auto border-t border-sidebar-border p-3">
-                        <Show
-                            when={!sidebarCollapsed()}
-                            fallback={
-                                <Button
-                                    onClick={() => logout()}
-                                    variant="ghost"
-                                    size="icon"
-                                    className="w-full text-muted-foreground"
-                                    aria-label="Log out"
-                                >
-                                    <LogOut />
-                                </Button>
-                            }
-                        >
-                            <div className="flex items-center gap-2">
-                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-xs font-semibold text-sidebar-accent-foreground">
-                                    {userInitials()}
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="truncate text-sm font-medium">
-                                        {user()?.username}
-                                    </p>
-                                    <p className="truncate text-xs text-muted-foreground">
-                                        {user()?.email}
-                                    </p>
-                                </div>
-                                <Button
-                                    onClick={() => logout()}
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 shrink-0 text-muted-foreground"
-                                    aria-label="Log out"
-                                >
-                                    <LogOut />
-                                </Button>
-                            </div>
-                        </Show>
-                    </div>
-                </div>
-            </Sidebar>
-
-            <div className="flex h-[100dvh] min-w-0 flex-1 flex-col">
-                <header className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
-                    <div className="flex min-w-0 items-center gap-3">
-                        <div className="min-w-0">
-                            <h1 className="truncate text-sm font-medium sm:text-base">
-                                {conversationTitle()}
-                            </h1>
-                            <p className="text-xs text-muted-foreground">
-                                {selectedConversation() ? "Conversation" : "New conversation"}
-                            </p>
-                        </div>
-                    </div>
                     <ThemeToggle />
                 </header>
-
-                <main className="flex min-h-0 flex-1 flex-col">
-                    <Show
-                        when={selectedConversation()}
-                        fallback={<div className="min-h-0 flex-1 overflow-y-auto" />}
-                    >
-                        {(conversation) => (
-                            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-                                <div className="flex min-h-full flex-col space-y-4">
+                <Show
+                    when={!empty()}
+                    fallback={
+                        <div class="chat-welcome">
+                            <Mesh class="welcome-wave" />
+                            <h2 class="font-wordmark">What’s on your mind?</h2>
+                            <p>Ask a question or bring your own notes.</p>
+                        </div>
+                    }
+                >
+                    <div class="thread" ref={thread}>
+                        <div class="chat-column">
+                            <For each={messages()}>
+                                {(message) => (
+                                    <>
+                                        <Show when={message.user_message}>
+                                            {(text) => <p class="question">{text()}</p>}
+                                        </Show>
+                                        <Show when={message.bot_response}>
+                                            {(text) => (
+                                                <article class="answer">
+                                                    <header>
+                                                        <img src="/mesh.svg" alt="" />
+                                                        MeshMind
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            aria-label="Copy response"
+                                                            onClick={() => copyMessage(text())}
+                                                        >
+                                                            <Copy />
+                                                        </Button>
+                                                    </header>
+                                                    <MarkdownContent content={text()} />
+                                                </article>
+                                            )}
+                                        </Show>
+                                    </>
+                                )}
+                            </For>
+                            <Show when={pending()}>
+                                <p class="question">{pending()}</p>
+                                <article class="answer" aria-live="polite">
+                                    <header>
+                                        <img src="/mesh.svg" alt="" />
+                                        MeshMind
+                                    </header>
                                     <Show
-                                        when={conversation().messages.length === 0}
+                                        when={stream()}
                                         fallback={
-                                            <div className="space-y-4">
-                                                <For each={conversation().messages}>
-                                                    {(message) => (
-                                                        <div className="flex flex-col gap-3">
-                                                            <Show when={message.user_message}>
-                                                                <div className="flex justify-end">
-                                                                    <div className="from-primary to-primary/80 bg-gradient-to-r rounded-2xl px-4 py-2 max-w-xs sm:max-w-md lg:max-w-lg break-words text-primary-foreground shadow-sm">
-                                                                        {message.user_message}
-                                                                    </div>
-                                                                </div>
-                                                            </Show>
-                                                            <Show when={message.bot_response}>
-                                                                <div className="flex justify-start">
-                                                                    <div className="bg-muted rounded-2xl px-4 py-3 max-w-xs sm:max-w-md lg:max-w-lg break-words shadow-sm">
-                                                                        <MarkdownContent
-                                                                            content={
-                                                                                message.bot_response ||
-                                                                                ""
-                                                                            }
-                                                                        />
-                                                                    </div>
-                                                                </div>
-                                                            </Show>
-                                                        </div>
-                                                    )}
-                                                </For>
-                                            </div>
+                                            <span class="text-muted-foreground" role="status">
+                                                Thinking…
+                                            </span>
                                         }
                                     >
-                                        <div className="flex flex-1 items-center justify-center">
-                                            <div className="text-center text-muted-foreground">
-                                                <Bot className="mx-auto mb-3 h-8 w-8" />
-                                                <p className="text-sm">Send a message to begin.</p>
-                                            </div>
-                                        </div>
+                                        <MarkdownContent content={stream()} />
                                     </Show>
-
-                                    <Show when={streamingMessage()}>
-                                        <div className="flex justify-start">
-                                            <div className="bg-muted rounded-2xl px-4 py-3 max-w-xs sm:max-w-md lg:max-w-lg break-words shadow-sm animate-pulse">
-                                                <MarkdownContent content={streamingMessage()} />
-                                            </div>
-                                        </div>
-                                    </Show>
-
-                                    <Show
-                                        when={
-                                            (loading() || isMutationPending()) &&
-                                            !streamingMessage()
-                                        }
-                                    >
-                                        <div className="flex justify-start">
-                                            <div className="flex items-center gap-2 text-muted-foreground">
-                                                <Loader className="animate-spin h-5 w-5" />
-                                                <span>Generating response...</span>
-                                            </div>
-                                        </div>
-                                    </Show>
-                                    <div ref={chatEndRef} />
-                                </div>
-                            </div>
-                        )}
-                    </Show>
-
-                    <form
-                        onSubmit={handleSendMessage}
-                        className="flex flex-wrap shrink-0 gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-3 sm:p-4"
-                    >
+                                </article>
+                            </Show>
+                        </div>
+                    </div>
+                </Show>
+                <div class="chat-column compose-area">
+                    <form class="composer" onSubmit={submit}>
+                        <textarea
+                            ref={input}
+                            rows={1}
+                            value={prompt()}
+                            placeholder="Message MeshMind"
+                            aria-label="Message MeshMind"
+                            disabled={loading()}
+                            onInput={(e) => setPrompt(e.currentTarget.value)}
+                            onKeyDown={(e) => {
+                                if (
+                                    e.key === "Enter" &&
+                                    !e.shiftKey &&
+                                    !e.isComposing &&
+                                    !mobile()
+                                ) {
+                                    e.preventDefault()
+                                    e.currentTarget.form?.requestSubmit()
+                                }
+                            }}
+                        />
                         <Attachments
                             busy={attachmentBusy()}
                             setBusy={setAttachmentBusy}
-                            refreshHistory={refetchChatHistory}
-                        />
-                        <Input
-                            type="text"
-                            value={prompt()}
-                            onInput={(e) => setPrompt(e.currentTarget.value)}
-                            placeholder="Message MeshMind"
-                            disabled={loading() || isMutationPending()}
-                            className="h-11 min-w-0 flex-1 rounded-xl px-4"
-                            autoFocus
+                            refreshHistory={async () => refetch()}
                         />
                         <Button
-                            type="submit"
-                            disabled={
-                                attachmentBusy() ||
-                                loading() ||
-                                isMutationPending() ||
-                                !prompt().trim()
-                            }
-                            size="icon"
-                            className="h-11 w-11 shrink-0 rounded-xl"
-                            aria-label="Send message"
+                            type="button"
+                            variant="ghost"
+                            className="model-picker"
+                            aria-label="Choose chat model"
+                            title={modelId()}
+                            onClick={() => setExploring(true)}
                         >
-                            <Show
-                                when={loading() || isMutationPending()}
-                                fallback={<Send className="h-5 w-5" />}
-                            >
-                                <Loader className="animate-spin h-5 w-5" />
-                            </Show>
+                            <PublisherMark provider={publisher()} />
+                            <span class="truncate">{modelName()}</span>
+                            <ChevronDown />
+                        </Button>
+                        <Button
+                            size="icon"
+                            type="submit"
+                            aria-label="Send message"
+                            disabled={busy() || !prompt().trim()}
+                        >
+                            {loading() ? <LoaderCircle class="animate-spin" /> : <ArrowUp />}
                         </Button>
                     </form>
-                </main>
-            </div>
+                    <Show when={empty()}>
+                        <div class="starters">
+                            <For each={suggestions}>
+                                {(item) => (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => {
+                                            setPrompt((prev) =>
+                                                prev ? prev + "\n" + item.prompt : item.prompt
+                                            )
+                                            input.focus()
+                                            input.setSelectionRange(
+                                                input.value.length,
+                                                input.value.length
+                                            )
+                                        }}
+                                    >
+                                        <item.icon />
+                                        {item.title}
+                                    </Button>
+                                )}
+                            </For>
+                        </div>
+                    </Show>
+                </div>
+            </main>
+            <Show when={exploring()}>
+                <ModelExplorer
+                    userId={user()!.id}
+                    current={model()}
+                    choose={setModel}
+                    close={() => setExploring(false)}
+                />
+            </Show>
         </div>
     )
 }
-
 export default Dashboard

@@ -76,7 +76,7 @@ export default function Attachments(props: {
                 >
                     <For each={files()?.filter((file) => file.conversationId === conversationId())}>
                         {(file) => (
-                            <li className="flex shrink-0 items-center gap-1">
+                            <li className="attached-file">
                                 <FileText className="size-4" />
                                 <span className="max-w-40 truncate" title={file.name}>
                                     {file.name}
@@ -112,7 +112,7 @@ export default function Attachments(props: {
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="h-11 shrink-0 text-muted-foreground"
+                className="attach-button"
                 aria-label="Attach a text or Markdown file"
                 title="Attach .txt or .md up to 256 KiB"
                 disabled={props.busy || loading()}
