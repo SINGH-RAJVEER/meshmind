@@ -1,6 +1,8 @@
+import { sql } from "drizzle-orm"
 import {
     boolean,
-    halfvec,
+    check,
+    customType,
     index,
     integer,
     pgTable,
@@ -149,14 +151,36 @@ export const messages = pgTable(
     })
 )
 
-// Message embeddings table
-export const messageEmbeddings = pgTable(
-    "message_embeddings",
+export const documents = pgTable(
+    "documents",
     {
         id: uuid("id").primaryKey().defaultRandom(),
-        messageId: uuid("message_id")
+        userId: uuid("user_id")
             .notNull()
-            .references(() => messages.id, { onDelete: "cascade" }),
+            .references(() => users.id, { onDelete: "cascade" }),
+        conversationId: uuid("conversation_id")
+            .notNull()
+            .references(() => conversations.id, { onDelete: "cascade" }),
+        name: text("name").notNull(),
+        content: text("content").notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    },
+    (table) => [index("documents_scope_idx").on(table.userId, table.conversationId)]
+)
+
+const halfVector = customType<{ data: number[]; driverData: string }>({
+    dataType: () => "halfvec",
+    toDriver: (values) => JSON.stringify(values),
+    fromDriver: (value) => JSON.parse(value),
+})
+const searchVector = customType<{ data: string }>({ dataType: () => "tsvector" })
+
+export const retrievalChunks = pgTable(
+    "retrieval_chunks",
+    {
+        id: uuid("id").primaryKey().defaultRandom(),
+        messageId: uuid("message_id").references(() => messages.id, { onDelete: "cascade" }),
+        documentId: uuid("document_id").references(() => documents.id, { onDelete: "cascade" }),
         conversationId: uuid("conversation_id")
             .notNull()
             .references(() => conversations.id, { onDelete: "cascade" }),
@@ -164,28 +188,29 @@ export const messageEmbeddings = pgTable(
             .notNull()
             .references(() => users.id, { onDelete: "cascade" }),
         content: text("content").notNull(),
-        isUserMessage: boolean("is_user_message").notNull().default(true),
-        embeddingModel: varchar("embedding_model", { length: 255 }).notNull(),
-        embedding: halfvec("embedding", { dimensions: 2048 }).notNull(),
+        isUserMessage: boolean("is_user_message"),
+        chunkIndex: integer("chunk_index").notNull(),
+        strategy: text("strategy").notNull(),
+        search: searchVector("search").generatedAlwaysAs(sql`to_tsvector('english', content)`),
+        embeddingModel: varchar("embedding_model", { length: 255 }),
+        embedding: halfVector("embedding"),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
-    (table) => ({
-        messageEmbeddingUniqueIdx: uniqueIndex("message_embeddings_message_idx").on(
+    (table) => [
+        check(
+            "chunk_source",
+            sql`num_nonnulls(message_id, document_id) = 1 AND (message_id IS NULL) = (is_user_message IS NULL)`
+        ),
+        check("chunk_vector", sql`(embedding IS NULL) = (embedding_model IS NULL)`),
+        uniqueIndex("chunks_message_idx").on(
             table.messageId,
-            table.isUserMessage
+            table.isUserMessage,
+            table.chunkIndex
         ),
-        userIdIdx: index("message_embeddings_user_id_idx").on(table.userId),
-        conversationIdIdx: index("message_embeddings_conversation_id_idx").on(table.conversationId),
-        userConversationIdx: index("message_embeddings_user_conversation_idx").on(
-            table.userId,
-            table.conversationId
-        ),
-        embeddingModelIdx: index("message_embeddings_model_idx").on(table.embeddingModel),
-        embeddingHnswIdx: index("message_embeddings_embedding_hnsw_idx")
-            .using("hnsw", table.embedding.op("halfvec_cosine_ops"))
-            .with({ m: 16, ef_construction: 64 }),
-        createdAtIdx: index("message_embeddings_created_at_idx").on(table.createdAt),
-    })
+        uniqueIndex("chunks_document_idx").on(table.documentId, table.chunkIndex),
+        index("chunks_scope_idx").on(table.userId, table.conversationId),
+        index("chunks_search_idx").using("gin", table.search),
+    ]
 )
 
 // TypeScript types
@@ -206,6 +231,3 @@ export type NewConversation = typeof conversations.$inferInsert
 
 export type Message = typeof messages.$inferSelect
 export type NewMessage = typeof messages.$inferInsert
-
-export type MessageEmbedding = typeof messageEmbeddings.$inferSelect
-export type NewMessageEmbedding = typeof messageEmbeddings.$inferInsert

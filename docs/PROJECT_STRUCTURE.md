@@ -2,9 +2,9 @@
 
 MeshMind is organized as an LLM-agnostic chat platform with a web client, an authenticated API, and shared database tooling.
 
-The repository is a Bun workspace orchestrated by Nx. Root commands such as `bun run build`, `bun run lint`, `bun run type-check`, and `bun run dev` delegate to Nx, which discovers package scripts from `apps/*` and `packages/*` and applies the target dependency rules in `nx.json`.
+The repository is a Bun workspace. Root `dev`, `build`, `type-check`, and `clean` scripts use `bun run --filter` to run the matching script in each package. Linting, formatting, and tests run once from the root. Workspace packages export their TypeScript source, so they need no build step.
 
-TypeScript compiler defaults live in the root `tsconfig.json`. App and package TypeScript configs extend it and keep only their local JSX and output settings. The shared config owns strictness, path aliases, bundler-style resolution defaults, and additional safety checks such as unchecked indexed access and side-effect import validation.
+TypeScript compiler defaults live in the root `tsconfig.json`. App and package TypeScript configs extend it and keep only their local JSX, library, and type settings. The shared config owns strictness, bundler-style resolution defaults, and additional safety checks such as unchecked indexed access and side-effect import validation.
 
 Local dev preview is managed by Nix devenv. `just dev` starts PostgreSQL 18 with pgvector, applies versioned Drizzle migrations, and runs the API and web app through the processes defined in `devenv.nix`.
 
@@ -16,8 +16,13 @@ Local dev preview is managed by Nix devenv. `just dev` starts PostgreSQL 18 with
 - `src/auth.ts` - Better Auth configuration backed by Drizzle
 - `src/routes/auth.ts` - auth route mounting and profile endpoint
 - `src/routes/chat.ts` - chat streaming, history, and conversation deletion
+- `src/routes/documents.ts` - authenticated attachment upload, listing and removal
+- `src/services/chunking.ts` - whole, fixed and Markdown strategies
+- `src/services/ranking.ts` - reciprocal rank fusion and provider result validation
+- `src/utils/rerankManager.ts` - optional OpenRouter reranking
+- `src/scripts/evaluateRetrieval.ts` - isolated retrieval benchmarks
 - `src/middleware/auth.ts` - authenticated user middleware
-- `src/services/embeddingsService.ts` - pgvector-backed semantic retrieval
+- `src/services/embeddingsService.ts` - hybrid search and source indexing
 - `src/services/conversationContextService.ts` - context budgeting, semantic retrieval, and rolling summary compaction
 - `src/scripts/backfillEmbeddings.ts` - idempotent embedding regeneration
 - `src/utils/openRouterManager.ts` - OpenRouter chat completion streaming helper
@@ -28,6 +33,7 @@ Local dev preview is managed by Nix devenv. `just dev` starts PostgreSQL 18 with
 - `src/components` - UI screens and reusable primitives
 - `src/components/Login.tsx` - login form with the MeshMind display wordmark
 - `src/components/Dashboard.tsx` - responsive chat shell with independently scrolling messages, a bottom-pinned composer, and conversation summary metadata in the sidebar
+- `src/components/Attachments.tsx` - conversation file controls
 - `src/components/ui/sidebar.tsx` - collapsible sidebar layout primitive with a rail-mounted expansion control
 - `src/hooks` - auth and chat hooks
 - `src/store` - client state
@@ -59,17 +65,18 @@ MeshMind stores all persisted data in PostgreSQL:
 - `verification`
 - `conversations`
 - `messages`
-- `message_embeddings`
+- `documents`
+- `retrieval_chunks`
 
 ## Performance notes
 
 - Drizzle indexes are defined in `packages/database/src/schema.ts`
-- `message_embeddings` uses an HNSW index for pgvector similarity search
+- `retrieval_chunks` uses a GIN index for English full-text search and exact pgvector cosine ranking within a conversation
 - chat context combines persistent summaries, relational recent turns, and ownership-scoped semantic matches
 
 ## Code quality
 
-All packages use Biome for linting and formatting through the root `biome.json`.
+Bun provides the type checker, linter, and formatter. Lint and format options live in the root `bunfig.toml`. See [BUN_TOOLCHAIN.md](./BUN_TOOLCHAIN.md).
 
 ```bash
 bun run lint
@@ -77,7 +84,7 @@ bun run format
 bun test
 ```
 
-Bun tests cover compaction planning, embedding response validation, system-prompt context isolation, and fragmented SSE parsing.
+Bun tests cover chunking, ranking, retrieval metrics, compaction planning, embedding response validation, system-prompt context isolation, and fragmented SSE parsing.
 
 ## Build and development
 
@@ -106,6 +113,7 @@ POSTGRES_PASSWORD=your_password
 
 Related setup guides:
 
+- [BUN_TOOLCHAIN.md](./BUN_TOOLCHAIN.md)
 - [AUTHENTICATION.md](./AUTHENTICATION.md)
 - [NIX_DEVENV.md](./NIX_DEVENV.md)
 - [VECTOR_EMBEDDINGS.md](./VECTOR_EMBEDDINGS.md)

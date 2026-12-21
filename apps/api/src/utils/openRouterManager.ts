@@ -111,7 +111,7 @@ class OpenRouterManager {
         } catch (err: unknown) {
             const message = toErrorMessage(err, this.baseURL)
             console.error("Error in streamChatResponse:", err)
-            throw new Error(message)
+            throw new Error(message, { cause: err })
         }
     }
 
@@ -143,7 +143,7 @@ class OpenRouterManager {
         } catch (err: unknown) {
             const message = toErrorMessage(err, this.baseURL)
             console.error("Error in getChatResponse:", err)
-            throw new Error(message)
+            throw new Error(message, { cause: err })
         }
     }
 
@@ -178,7 +178,7 @@ class OpenRouterManager {
         } catch (err: unknown) {
             const message = toErrorMessage(err, this.baseURL)
             console.error("Error compacting conversation:", err)
-            throw new Error(message)
+            throw new Error(message, { cause: err })
         }
     }
 

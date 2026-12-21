@@ -6,6 +6,12 @@ describe("embedding validation", () => {
         expect(validateEmbeddingBatch([[0.1, 0.2]], 1, 2)).toEqual([[0.1, 0.2]])
     })
 
+    test("infers a consistent nonempty native dimension", () => {
+        expect(validateEmbeddingBatch([[1], [2]], 2)).toEqual([[1], [2]])
+        expect(() => validateEmbeddingBatch([[1], [1, 2]], 2)).toThrow()
+        expect(() => validateEmbeddingBatch([[]], 1)).toThrow()
+    })
+
     test("rejects missing vectors", () => {
         expect(() => validateEmbeddingBatch([], 1, 2)).toThrow("Expected 1 embeddings")
     })

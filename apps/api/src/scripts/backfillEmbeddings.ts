@@ -1,29 +1,27 @@
-import { closeConnection, db, messages } from "@meshmind/database"
-import { asc } from "drizzle-orm"
-import embeddingsService from "../services/embeddingsService"
+import { closeConnection, db, documents, messages } from "@meshmind/database"
+import { asc, gt } from "drizzle-orm"
+import { reindex } from "../services/embeddingsService"
 
-const main = async () => {
-    const rows = await db.select().from(messages).orderBy(asc(messages.timestamp), asc(messages.id))
+try {
     let completed = 0
-
-    try {
-        for (const message of rows) {
-            await embeddingsService.storeMessageEmbeddings(
-                message.id,
-                message.conversationId,
-                message.userId,
-                message.userMessage,
-                message.botResponse
-            )
-            completed += 1
-            console.log(`Embedded ${completed}/${rows.length} message turns`)
+    for (const table of [messages, documents]) {
+        let cursor: string | undefined
+        for (;;) {
+            const page = await db
+                .select()
+                .from(table)
+                .where(cursor ? gt(table.id, cursor) : undefined)
+                .orderBy(asc(table.id))
+                .limit(50)
+            if (!page.length) break
+            for (const source of page) {
+                await reindex(source)
+                completed++
+                cursor = source.id
+            }
+            console.log(`Reindexed ${completed} sources`)
         }
-    } finally {
-        await closeConnection()
     }
+} finally {
+    await closeConnection()
 }
-
-main().catch((err) => {
-    console.error("Embedding backfill failed:", err)
-    process.exitCode = 1
-})

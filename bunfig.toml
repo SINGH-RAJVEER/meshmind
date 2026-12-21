@@ -1,0 +1,11 @@
+[fmt]
+printWidth = 100
+tabWidth = 4
+semi = false
+trailingComma = "es5"
+ignorePatterns = ["packages/database/drizzle/"]
+
+[lint.rules]
+# Solid assigns ref variables through JSX, which this rule cannot see.
+"no-unassigned-vars" = "off"
+"@typescript-eslint/no-empty-object-type" = ["warn", { allowInterfaces = "with-single-extends" }]

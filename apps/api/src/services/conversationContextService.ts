@@ -1,12 +1,11 @@
-import { conversations, db, messages } from "@meshmind/database"
-import { and, asc, eq, isNull } from "drizzle-orm"
+import { conversations, db, messages, documents } from "@meshmind/database"
+import { and, asc, eq, isNull, sql } from "drizzle-orm"
 import openRouterManager from "../utils/openRouterManager"
-import embeddingsService from "./embeddingsService"
+import { search, type Match } from "./embeddingsService"
 
 const DEFAULT_COMPACTION_THRESHOLD_TOKENS = 6000
 const DEFAULT_RETAIN_TOKENS = 2000
 const DEFAULT_COMPACTION_BATCH_TOKENS = 12000
-const DEFAULT_SEMANTIC_MATCHES = 4
 
 const positiveIntegerFromEnv = (name: string, fallback: number): number => {
     const parsed = Number.parseInt(process.env[name] || "", 10)
@@ -76,7 +75,14 @@ class ConversationContextService {
         currentMessage: string
     ): Promise<PreparedConversationContext> {
         const [conversation] = await db
-            .select()
+            .select({
+                summary: conversations.summary,
+                summaryUpdatedAt: conversations.summaryUpdatedAt,
+                compactedMessageCount: conversations.compactedMessageCount,
+                compactedThroughMessageId: conversations.compactedThroughMessageId,
+                compactionCount: conversations.compactionCount,
+                hasDocuments: sql<boolean>`exists(select 1 from ${documents} as d where d.conversation_id = ${conversationId} and d.user_id = ${userId})`,
+            })
             .from(conversations)
             .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
             .limit(1)
@@ -196,12 +202,6 @@ class ConversationContextService {
             }
         }
 
-        const semanticMatches = await embeddingsService.findSimilarMessagesInConversation(
-            userId,
-            conversationId,
-            currentMessage,
-            DEFAULT_SEMANTIC_MATCHES
-        )
         const recentBudget = Math.max(
             0,
             threshold - estimateTokens(summary || "") - estimateTokens(currentMessage)
@@ -220,7 +220,7 @@ class ConversationContextService {
             recentTurns.unshift(turn)
             recentContextTokens += turnTokens
         }
-        const recentMessageIds = new Set(recentTurns.map((turn) => turn.id))
+
         const recentContext = recentTurns.map(formatTurn)
 
         let semanticBudget = Math.max(
@@ -232,10 +232,30 @@ class ConversationContextService {
         )
         const relevantContext: string[] = []
 
-        for (const match of semanticMatches) {
-            if (recentMessageIds.has(match.messageId)) continue
+        let matches: Match[] = []
+        if (
+            semanticBudget > 0 &&
+            (conversation.hasDocuments || recentTurns.length < history.length)
+        ) {
+            try {
+                const result = await search(
+                    { userId, conversationId },
+                    currentMessage,
+                    recentTurns.map((turn) => turn.id)
+                )
+                matches = result.matches
+            } catch (error) {
+                console.warn("Retrieval unavailable. Using chronological context.", error)
+            }
+        }
 
-            const formattedMatch = `${match.isUserMessage ? "User" : "Assistant"}: ${match.content}`
+        for (const match of matches) {
+            const label = match.documentName
+                ? `Document ${match.documentName}`
+                : match.isUserMessage
+                  ? "User"
+                  : "Assistant"
+            const formattedMatch = `${label}: ${match.content}`
             const matchTokens = estimateTokens(formattedMatch)
             if (matchTokens > semanticBudget) continue
 
@@ -246,9 +266,7 @@ class ConversationContextService {
         const sections = [
             summary ? `Semantic conversation memory:\n${summary}` : "",
             recentContext.length > 0 ? `Recent conversation:\n${recentContext.join("\n\n")}` : "",
-            relevantContext.length > 0
-                ? `Relevant earlier details:\n${relevantContext.join("\n")}`
-                : "",
+            relevantContext.length > 0 ? `Relevant excerpts:\n${relevantContext.join("\n")}` : "",
         ].filter(Boolean)
 
         return {

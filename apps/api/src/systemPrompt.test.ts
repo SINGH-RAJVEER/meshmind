@@ -9,6 +9,10 @@ describe("system prompt context isolation", () => {
         expect(prompt.match(/<\/conversation-context>/g)).toHaveLength(1)
     })
 
+    test("keeps replacement patterns in excerpts literal", () => {
+        expect(getSystemPrompt("price $' and $&")).toContain("price $' and $&")
+    })
+
     test("does not inject a separate current-message placeholder", () => {
         const prompt = getSystemPrompt("Historical detail")
 

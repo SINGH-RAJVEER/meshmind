@@ -7,7 +7,7 @@ MeshMind is an LLM-agnostic AI chat application built as a Bun monorepo. It conn
 - API: Hono + Better Auth + Drizzle ORM + OpenAI-compatible LLM routing
 - Web: SolidJS + Vite
 - Database: PostgreSQL 18 + pgvector
-- Tooling: Bun + Nx + Biome
+- Tooling: Bun 1.5 for packages, tests, type checking, linting, formatting, and ahead-of-time compilation
 
 ## Workspace layout
 
@@ -22,7 +22,7 @@ MeshMind is an LLM-agnostic AI chat application built as a Bun monorepo. It conn
 - Any Model, One Interface: connect to OpenRouter models through one OpenAI-compatible endpoint.
 - Streaming Chat UX: receive real-time assistant responses through Server-Sent Events.
 - Authenticated Sessions: Better Auth handles email/password and OAuth-backed sessions.
-- Semantic Retrieval: pgvector stores message embeddings for relevant conversation context.
+- Search earlier messages and attached text or Markdown files using keyword and vector search with optional reranking.
 - Context Compaction: long conversations are condensed into persistent semantic memory while raw messages remain available.
 - Local Dev Stack: Nix devenv starts PostgreSQL, applies migrations, and runs the API and web app.
 
@@ -36,13 +36,14 @@ All persisted application data lives in PostgreSQL:
 - `verification`
 - `conversations`
 - `messages`
-- `message_embeddings`
+- `documents`
+- `retrieval_chunks`
 
-`message_embeddings` uses pgvector for semantic similarity search, while the rest of the application uses relational tables through Drizzle.
+`retrieval_chunks` stores indexed text and optional pgvector embeddings scoped to a user and conversation.
 
 ## Prerequisites
 
-- Bun
+- Bun 1.5 or newer
 - Nix devenv for the full local stack
 - OpenRouter API key
 
@@ -50,35 +51,35 @@ All persisted application data lives in PostgreSQL:
 
 1. Install dependencies:
 
-   ```bash
-   bun install
-   ```
+    ```bash
+    bun install
+    ```
 
 2. Copy the environment template and fill in secrets:
 
-   ```bash
-   cp .env.example .env
-   ```
+    ```bash
+    cp .env.example .env
+    ```
 
 3. Start the full local dev preview:
 
-   ```bash
-   just dev
-   ```
+    ```bash
+    just dev
+    ```
 
-   This starts PostgreSQL with pgvector, applies the Drizzle schema, and runs the API and web app.
+    This starts PostgreSQL with pgvector, applies the Drizzle schema, and runs the API and web app.
 
 4. For manual database changes, apply the Drizzle migrations:
 
-   ```bash
-   bun run --filter=@meshmind/database db:migrate
-   ```
+    ```bash
+    bun run --filter=@meshmind/database db:migrate
+    ```
 
 5. Start the apps without the devenv-managed database:
 
-   ```bash
-   bun run dev
-   ```
+    ```bash
+    bun run dev
+    ```
 
 ## Useful commands
 
@@ -87,6 +88,8 @@ just install
 just dev
 just build
 just type-check
+just lint
+just format
 just db-migrate
 bun test
 ```
@@ -116,10 +119,11 @@ If `OPENROUTER_BASE_URL` is omitted, the API defaults to `https://openrouter.ai/
 ## Documentation
 
 - [Project Structure](docs/PROJECT_STRUCTURE.md) - Architecture, scripts, and services
+- [Bun Toolchain](docs/BUN_TOOLCHAIN.md) - Checks, formatting, and compiled API builds
 - [Nix Devenv](docs/NIX_DEVENV.md) - Local development stack
 - [OpenRouter Setup](docs/OPENROUTER_SETUP.md) - model provider configuration and environment setup
 - [Authentication](docs/AUTHENTICATION.md) - Auth system, OAuth, and API endpoints
-- [Vector Embeddings](docs/VECTOR_EMBEDDINGS.md) - Semantic retrieval with pgvector
+- [Hybrid Retrieval](docs/VECTOR_EMBEDDINGS.md) - Chunking, attachments, search and retrieval evaluation
 - [Chat Compaction](docs/CHAT_COMPACTION.md) - Rolling semantic memory for long conversations
 
 ## License
