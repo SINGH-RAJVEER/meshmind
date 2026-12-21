@@ -1,5 +1,5 @@
 import { Moon, Sun } from "lucide-solid"
-import { createEffect, createSignal } from "solid-js"
+import { createSignal } from "solid-js"
 import { Button } from "./ui/button"
 
 const getSystemTheme = () =>
@@ -11,30 +11,21 @@ const getInitialTheme = () => {
     return savedTheme === "dark" || savedTheme === "light" ? savedTheme : getSystemTheme()
 }
 
+const [theme, setTheme] = createSignal<"dark" | "light">(getInitialTheme())
+
+export function applyTheme() {
+    document.documentElement.classList.toggle("dark", theme() === "dark")
+}
+
 export default function ThemeToggle() {
-    const [theme, setTheme] = createSignal<"dark" | "light">(getInitialTheme())
-
-    createEffect(() => {
-        const root = window.document.documentElement
-        const currentTheme = theme()
-
-        if (currentTheme === "dark") {
-            root.classList.add("dark")
-        } else {
-            root.classList.remove("dark")
-        }
-
-        localStorage.setItem("theme", currentTheme)
-    })
-
     const toggleTheme = () => {
-        const newTheme = theme() === "dark" ? "light" : "dark"
-        setTheme(newTheme)
+        setTheme(theme() === "dark" ? "light" : "dark")
+        applyTheme()
+        localStorage.setItem("theme", theme())
     }
-
     return (
         <Button variant="ghost" size="icon" aria-label="Toggle theme" onClick={toggleTheme}>
-            {theme() === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            {theme() === "dark" ? <Sun /> : <Moon />}
         </Button>
     )
 }

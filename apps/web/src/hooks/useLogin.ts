@@ -22,7 +22,7 @@ export const useLogin = () => {
                 throw new Error("Unable to establish an authenticated session.")
             }
 
-            toast.success("Login successful!")
+            toast.success("Signed in")
             navigate("/dashboard")
         } catch (err: unknown) {
             const errorMsg = err instanceof Error ? err.message : "Login failed!"

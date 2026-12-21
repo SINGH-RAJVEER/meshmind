@@ -1,0 +1,114 @@
+.auth-page {
+    min-height: 100dvh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    position: relative;
+}
+.auth-page header {
+    position: absolute;
+    inset: 24px 3vw auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 1;
+}
+.auth-art {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 10% 90%, hsl(175 85% 51% / 0.12), transparent 55%),
+        radial-gradient(ellipse at 100% 50%, hsl(240 89% 70% / 0.13), transparent 65%),
+        hsl(var(--sidebar-background));
+}
+.auth-art h2 {
+    padding: 6rem 0 0 6vw;
+    font-size: clamp(42px, 5.1vw, 100px);
+    line-height: 1.07;
+    letter-spacing: -0.055em;
+}
+.auth-art em {
+    color: var(--sea);
+}
+.auth-wave {
+    width: 142%;
+    margin: 6vh 0 0 -25%;
+    height: clamp(165px, 24vh, 380px);
+}
+.auth-panel {
+    display: grid;
+    place-items: center;
+    padding: 100px 32px 52px;
+}
+.auth-panel > div {
+    width: min(100%, 380px);
+}
+.auth-panel h1 {
+    font-size: clamp(32px, 3.4vw, 42px);
+    letter-spacing: -0.045em;
+    line-height: 1.2;
+}
+.auth-panel p {
+    margin: 10px 0 32px;
+    color: hsl(var(--muted-foreground));
+    font-size: 14px;
+}
+.auth-panel a {
+    color: var(--sea);
+    font-weight: 650;
+}
+.auth-panel a:hover {
+    text-decoration: underline;
+}
+.auth-panel form {
+    display: grid;
+    gap: 18px;
+    font-size: 14px;
+    font-weight: 550;
+}
+.auth-panel input {
+    height: 44px;
+    margin-top: 6px;
+    border-radius: 10px;
+    font-weight: 400;
+}
+.auth-panel #password {
+    padding-right: 42px;
+}
+.auth-panel button:not([aria-label]) {
+    height: 44px;
+    border-radius: 10px;
+}
+.auth-panel button[type="submit"] {
+    margin-top: 6px;
+}
+.auth-providers {
+    display: flex;
+    gap: 12px;
+}
+.auth-providers button {
+    flex: 1;
+}
+@media (max-width: 800px) {
+    .auth-page {
+        display: block;
+    }
+    .auth-page header {
+        inset: 18px 20px auto;
+    }
+    .auth-art {
+        height: 150px;
+    }
+    .auth-art h2 {
+        display: none;
+    }
+    .auth-wave {
+        margin: 56px 0 0 -14%;
+        height: 80px;
+        width: 128%;
+    }
+    .auth-panel {
+        padding: 36px 24px;
+    }
+}

@@ -17,7 +17,7 @@ export const useLogout = () => {
         try {
             await authAPI.signOut()
             logout()
-            toast.success("Logout Successful")
+            toast.success("Signed out")
             navigate("/login")
         } catch (err: unknown) {
             const errorMsg = err instanceof Error ? err.message : "Logout failed. Please try again."

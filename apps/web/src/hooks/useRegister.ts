@@ -19,7 +19,7 @@ export const useRegister = () => {
 
             const authenticated = await refreshSession()
 
-            toast.success("Registration successful!")
+            toast.success("Account created")
             navigate(authenticated ? "/dashboard" : "/login")
         } catch (err: unknown) {
             const errorMsg = err instanceof Error ? err.message : "Registration failed!"

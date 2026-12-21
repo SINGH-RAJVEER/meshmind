@@ -1,5 +1,5 @@
 import { useNavigate, useSearchParams } from "@solidjs/router"
-import { Loader } from "lucide-solid"
+import { LoadingScreen } from "./Brand"
 import { onMount } from "solid-js"
 import { useAuthStore } from "../store/authStore"
 import { toast } from "./Toast"
@@ -43,14 +43,7 @@ function AuthCallback() {
         void handleCallback()
     })
 
-    return (
-        <div class="flex min-h-screen items-center justify-center bg-background">
-            <div class="text-center">
-                <Loader class="mx-auto mb-4 h-12 w-12 animate-spin text-primary" />
-                <p class="font-medium text-foreground">Completing authentication...</p>
-            </div>
-        </div>
-    )
+    return <LoadingScreen message="Signing you in…" />
 }
 
 export default AuthCallback
