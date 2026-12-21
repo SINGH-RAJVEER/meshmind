@@ -2,6 +2,14 @@
 
 MeshMind searches older chat turns and files attached to the active conversation. PostgreSQL 18 stores the source text, a full-text index and optional pgvector embeddings. Every search filters by the authenticated user and conversation before ranking.
 
+## Attach files
+
+Use the paperclip beside the message field to attach a nonempty UTF-8 `.txt` or `.md` file up to 256 KiB. Attaching the first file in a blank chat creates a conversation. Use the remove button next to a filename to delete the original and its chunks. Deleting a conversation removes its files too. Previous chat replies and summaries can still contain text quoted from a removed file.
+
+The authenticated API accepts multipart `POST /documents` with a `file` and an optional `conversationId`. Use `GET /documents/:conversationId` to list file metadata and `DELETE /documents/:id` to remove a file.
+
+In hybrid and vector modes, indexing sends text to the configured embedding provider. Reranking, when enabled, sends the query and candidate text to the reranker. Chat requests can include selected excerpts in all modes. Attach only files you want processed this way.
+
 ## Configure the index
 
 ```env

@@ -22,7 +22,7 @@ MeshMind is an LLM-agnostic AI chat application built as a Bun monorepo. It conn
 - Any Model, One Interface: connect to OpenRouter models through one OpenAI-compatible endpoint.
 - Streaming Chat UX: receive real-time assistant responses through Server-Sent Events.
 - Authenticated Sessions: Better Auth handles email/password and OAuth-backed sessions.
-- Search earlier messages using keyword and vector search with optional reranking.
+- Search earlier messages and attached text or Markdown files using keyword and vector search with optional reranking.
 - Context Compaction: long conversations are condensed into persistent semantic memory while raw messages remain available.
 - Local Dev Stack: Nix devenv starts PostgreSQL, applies migrations, and runs the API and web app.
 
@@ -123,7 +123,7 @@ If `OPENROUTER_BASE_URL` is omitted, the API defaults to `https://openrouter.ai/
 - [Nix Devenv](docs/NIX_DEVENV.md) - Local development stack
 - [OpenRouter Setup](docs/OPENROUTER_SETUP.md) - model provider configuration and environment setup
 - [Authentication](docs/AUTHENTICATION.md) - Auth system, OAuth, and API endpoints
-- [Hybrid Retrieval](docs/VECTOR_EMBEDDINGS.md) - Chunking and hybrid search
+- [Hybrid Retrieval](docs/VECTOR_EMBEDDINGS.md) - Chunking, attachments and search
 - [Chat Compaction](docs/CHAT_COMPACTION.md) - Rolling semantic memory for long conversations
 
 ## License

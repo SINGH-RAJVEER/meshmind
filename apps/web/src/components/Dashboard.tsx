@@ -14,6 +14,7 @@ import { useDeleteChat, useFetchChatHistory, useSendMessageStream } from "../hoo
 import { useLogout } from "../hooks/useLogout"
 import { useAuthStore } from "../store/authStore"
 import { useChatStore } from "../store/chatStore"
+import Attachments from "./Attachments"
 import MarkdownContent from "./MarkdownContent"
 import ThemeToggle from "./ThemeToggle"
 import { Button } from "./ui/button"
@@ -27,6 +28,7 @@ function Dashboard() {
 
     let chatEndRef: HTMLDivElement | undefined
     const [prompt, setPrompt] = createSignal("")
+    const [attachmentBusy, setAttachmentBusy] = createSignal(false)
     const [sidebarCollapsed, setSidebarCollapsed] = createSignal(
         typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches
     )
@@ -50,7 +52,7 @@ function Dashboard() {
     const handleSendMessage = async (e: Event) => {
         e.preventDefault()
         const currentPrompt = prompt().trim()
-        if (!currentPrompt || loading() || isMutationPending()) return
+        if (!currentPrompt || attachmentBusy() || loading() || isMutationPending()) return
 
         setPrompt("")
         setStreamingMessage("")
@@ -336,20 +338,30 @@ function Dashboard() {
 
                     <form
                         onSubmit={handleSendMessage}
-                        className="flex shrink-0 gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-3 sm:p-4"
+                        className="flex flex-wrap shrink-0 gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-3 sm:p-4"
                     >
+                        <Attachments
+                            busy={attachmentBusy()}
+                            setBusy={setAttachmentBusy}
+                            refreshHistory={refetchChatHistory}
+                        />
                         <Input
                             type="text"
                             value={prompt()}
                             onInput={(e) => setPrompt(e.currentTarget.value)}
                             placeholder="Message MeshMind"
                             disabled={loading() || isMutationPending()}
-                            className="h-11 flex-1 rounded-xl px-4"
+                            className="h-11 min-w-0 flex-1 rounded-xl px-4"
                             autoFocus
                         />
                         <Button
                             type="submit"
-                            disabled={loading() || isMutationPending() || !prompt().trim()}
+                            disabled={
+                                attachmentBusy() ||
+                                loading() ||
+                                isMutationPending() ||
+                                !prompt().trim()
+                            }
                             size="icon"
                             className="h-11 w-11 shrink-0 rounded-xl"
                             aria-label="Send message"

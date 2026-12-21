@@ -16,6 +16,7 @@ Local dev preview is managed by Nix devenv. `just dev` starts PostgreSQL 18 with
 - `src/auth.ts` - Better Auth configuration backed by Drizzle
 - `src/routes/auth.ts` - auth route mounting and profile endpoint
 - `src/routes/chat.ts` - chat streaming, history, and conversation deletion
+- `src/routes/documents.ts` - authenticated attachment upload, listing and removal
 - `src/services/chunking.ts` - whole, fixed and Markdown strategies
 - `src/services/ranking.ts` - reciprocal rank fusion and provider result validation
 - `src/utils/rerankManager.ts` - optional OpenRouter reranking
@@ -31,6 +32,7 @@ Local dev preview is managed by Nix devenv. `just dev` starts PostgreSQL 18 with
 - `src/components` - UI screens and reusable primitives
 - `src/components/Login.tsx` - login form with the MeshMind display wordmark
 - `src/components/Dashboard.tsx` - responsive chat shell with independently scrolling messages, a bottom-pinned composer, and conversation summary metadata in the sidebar
+- `src/components/Attachments.tsx` - conversation file controls
 - `src/components/ui/sidebar.tsx` - collapsible sidebar layout primitive with a rail-mounted expansion control
 - `src/hooks` - auth and chat hooks
 - `src/store` - client state

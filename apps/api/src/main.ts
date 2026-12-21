@@ -6,6 +6,7 @@ import { logger } from "hono/logger"
 import { ALLOWED_FRONTEND_ORIGINS, isAllowedFrontendOrigin } from "./config"
 import { authRouter } from "./routes/auth"
 import { chatbotRouter } from "./routes/chat"
+import { documentRouter } from "./routes/documents"
 import { resolveOpenRouterModel } from "./utils/openRouterManager"
 
 const app = new Hono()
@@ -30,6 +31,7 @@ app.use("*", logger())
 
 app.route("/auth", authRouter)
 app.route("/chat", chatbotRouter)
+app.route("/documents", documentRouter)
 
 app.get("/", (c) => {
     return c.json({ message: "MeshMind Chat API" })
