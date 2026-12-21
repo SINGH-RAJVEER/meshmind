@@ -6,7 +6,7 @@ const OPENROUTER_REQUEST_TIMEOUT_MS = 30_000
 
 const stripTrailingSlash = (value: string) => value.replace(/\/+$/, "")
 
-const resolveOpenRouterBaseUrl = () => {
+export const resolveOpenRouterBaseUrl = () => {
     const configuredValue = process.env["OPENROUTER_BASE_URL"]?.trim()
 
     if (configuredValue) {
@@ -77,10 +77,9 @@ class OpenRouterManager {
     async *streamChatResponse(
         userMessage: string,
         systemPrompt: string,
-        signal?: AbortSignal
+        signal?: AbortSignal,
+        model = resolveOpenRouterModel()
     ): AsyncGenerator<string, void, unknown> {
-        const model = resolveOpenRouterModel()
-
         try {
             const stream = await this.client.chat.completions.create(
                 {

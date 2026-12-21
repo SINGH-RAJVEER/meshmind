@@ -8,8 +8,9 @@ import conversationContextService, {
     type PreparedConversationContext,
 } from "../services/conversationContextService"
 import { indexSource, embedChunks } from "../services/embeddingsService"
+import { getCatalog } from "../services/modelCatalog"
 import { getSystemPrompt } from "../systemPrompt"
-import openRouterManager from "../utils/openRouterManager"
+import openRouterManager, { resolveOpenRouterModel } from "../utils/openRouterManager"
 
 const chatbotRouter = new Hono()
 const sseHeaders = {
@@ -59,6 +60,7 @@ chatbotRouter.post("/", getCurrentUser, async (c: Context) => {
         const body = (await c.req.json()) as {
             user_message?: string
             conversation_id?: string
+            model?: string
         }
         if (typeof body.user_message !== "string") {
             return c.json({ detail: "user_message is required" }, 400)
@@ -83,6 +85,18 @@ chatbotRouter.post("/", getCurrentUser, async (c: Context) => {
                 { detail: `user_message exceeds ${maxInputTokens} estimated tokens` },
                 413
             )
+        }
+
+        const model = body.model === undefined ? resolveOpenRouterModel() : body.model
+        if (typeof model !== "string" || !model) return c.json({ detail: "Invalid model" }, 400)
+        if (model !== resolveOpenRouterModel()) {
+            const catalog = await getCatalog().catch(() => null)
+            if (!catalog || catalog.stale) {
+                return c.json({ detail: "Model catalog unavailable. Try the default model." }, 503)
+            }
+            if (!catalog.models.some((entry) => entry.id === model && entry.chat === "available")) {
+                return c.json({ detail: "This model is unavailable for chat." }, 400)
+            }
         }
 
         if (!conversationId) {
@@ -148,7 +162,8 @@ chatbotRouter.post("/", getCurrentUser, async (c: Context) => {
                     for await (const chunk of openRouterManager.streamChatResponse(
                         userMessage,
                         systemPrompt,
-                        c.req.raw.signal
+                        c.req.raw.signal,
+                        model
                     )) {
                         if (c.req.raw.signal.aborted) break
                         fullResponse += chunk
@@ -203,7 +218,7 @@ chatbotRouter.get("/history", getCurrentUser, async (c: Context) => {
             .limit(limit)
 
         if (ownedConversations.length === 0) {
-            return c.json({ history: [] })
+            return c.json({ history: [], defaultModel: resolveOpenRouterModel() })
         }
 
         const messagesByConversation = new Map(
@@ -227,6 +242,7 @@ chatbotRouter.get("/history", getCurrentUser, async (c: Context) => {
         )
 
         return c.json({
+            defaultModel: resolveOpenRouterModel(),
             history: ownedConversations.map((conversation) => ({
                 id: conversation.id,
                 summary: conversation.summary,

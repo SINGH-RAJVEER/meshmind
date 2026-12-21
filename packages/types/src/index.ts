@@ -50,6 +50,7 @@ export interface Conversation {
 export interface SendMessageParams {
     message: string
     conversationId?: string | null
+    model?: string
 }
 
 export interface SendMessageResponse {
@@ -61,4 +62,28 @@ export interface SendMessageResponse {
 
 export interface DeleteChatResponse {
     message: string
+}
+
+export interface CatalogModel {
+    id: string
+    name: string
+    provider: string
+    description: string
+    created: number
+    context: number
+    inputs: string[]
+    outputs: string[]
+    parameters: string[]
+    inputPrice: number | null
+    outputPrice: number | null
+    requestPrice: number | null
+    free: boolean
+    chat: "available" | "restricted" | "incompatible"
+}
+
+export interface ModelCatalog {
+    models: CatalogModel[]
+    defaultModel: string
+    fetchedAt: number
+    stale: boolean
 }
