@@ -16,8 +16,11 @@ Local dev preview is managed by Nix devenv. `just dev` starts PostgreSQL 18 with
 - `src/auth.ts` - Better Auth configuration backed by Drizzle
 - `src/routes/auth.ts` - auth route mounting and profile endpoint
 - `src/routes/chat.ts` - chat streaming, history, and conversation deletion
+- `src/services/chunking.ts` - whole, fixed and Markdown strategies
+- `src/services/ranking.ts` - reciprocal rank fusion and provider result validation
+- `src/utils/rerankManager.ts` - optional OpenRouter reranking
 - `src/middleware/auth.ts` - authenticated user middleware
-- `src/services/embeddingsService.ts` - pgvector-backed semantic retrieval
+- `src/services/embeddingsService.ts` - hybrid search and source indexing
 - `src/services/conversationContextService.ts` - context budgeting, semantic retrieval, and rolling summary compaction
 - `src/scripts/backfillEmbeddings.ts` - idempotent embedding regeneration
 - `src/utils/openRouterManager.ts` - OpenRouter chat completion streaming helper
@@ -59,12 +62,13 @@ MeshMind stores all persisted data in PostgreSQL:
 - `verification`
 - `conversations`
 - `messages`
-- `message_embeddings`
+- `documents`
+- `retrieval_chunks`
 
 ## Performance notes
 
 - Drizzle indexes are defined in `packages/database/src/schema.ts`
-- `message_embeddings` uses an HNSW index for pgvector similarity search
+- `retrieval_chunks` uses a GIN index for English full-text search and exact pgvector cosine ranking within a conversation
 - chat context combines persistent summaries, relational recent turns, and ownership-scoped semantic matches
 
 ## Code quality
@@ -77,7 +81,7 @@ bun run format
 bun test
 ```
 
-Bun tests cover compaction planning, embedding response validation, system-prompt context isolation, and fragmented SSE parsing.
+Bun tests cover chunking, ranking, compaction planning, embedding response validation, system-prompt context isolation, and fragmented SSE parsing.
 
 ## Build and development
 

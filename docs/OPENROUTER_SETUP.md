@@ -22,13 +22,13 @@ The default chat model is `nvidia/nemotron-3-ultra-550b-a55b:free`. It was selec
 Embedding requests use:
 
 ```env
-OPENROUTER_EMBEDDING_MODEL=nvidia/nemotron-3-embed-1b:free
-OPENROUTER_EMBEDDING_DIMENSIONS=2048
+OPENROUTER_EMBEDDING_MODEL=nvidia/nemotron-3.5-embed-1b:free
+OPENROUTER_EMBEDDING_DIMENSIONS=
 ```
 
-The free Nemotron embedding endpoint requires 2,048 dimensions. MeshMind stores its float output as pgvector `halfvec(2048)` so the complete embedding can use an HNSW cosine index.
+Leave dimensions empty to use the provider output size. MeshMind stores variable-width `halfvec` embeddings and compares only vectors with the same model and dimensions.
 
-Embedding model or dimension changes require a schema migration and a full embedding backfill.
+Run the [retrieval backfill](VECTOR_EMBEDDINGS.md) when changing the model or dimensions. That guide also covers optional reranking and offline evaluation.
 
 Compaction limits use:
 
@@ -87,9 +87,8 @@ curl -X POST https://openrouter.ai/api/v1/embeddings \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $OPENROUTER_API_KEY" \
   -d '{
-    "model": "nvidia/nemotron-3-embed-1b:free",
+    "model": "nvidia/nemotron-3.5-embed-1b:free",
     "input": "test",
-    "dimensions": 2048,
     "encoding_format": "float"
   }'
 ```
@@ -104,5 +103,5 @@ just dev
 ## Notes
 
 - Only variable names from [.env.example](../.env.example) are referenced here.
-- If embeddings fail, chat continues with the persisted summary and chronological PostgreSQL history.
+- If embeddings fail, chat continues with keyword matches in hybrid mode, the persisted summary and recent turns.
 - OpenRouter free model availability and limits can change. Check OpenRouter's model catalog before changing the default model.

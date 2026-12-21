@@ -22,7 +22,7 @@ MeshMind is an LLM-agnostic AI chat application built as a Bun monorepo. It conn
 - Any Model, One Interface: connect to OpenRouter models through one OpenAI-compatible endpoint.
 - Streaming Chat UX: receive real-time assistant responses through Server-Sent Events.
 - Authenticated Sessions: Better Auth handles email/password and OAuth-backed sessions.
-- Semantic Retrieval: pgvector stores message embeddings for relevant conversation context.
+- Search earlier messages using keyword and vector search with optional reranking.
 - Context Compaction: long conversations are condensed into persistent semantic memory while raw messages remain available.
 - Local Dev Stack: Nix devenv starts PostgreSQL, applies migrations, and runs the API and web app.
 
@@ -36,9 +36,10 @@ All persisted application data lives in PostgreSQL:
 - `verification`
 - `conversations`
 - `messages`
-- `message_embeddings`
+- `documents`
+- `retrieval_chunks`
 
-`message_embeddings` uses pgvector for semantic similarity search, while the rest of the application uses relational tables through Drizzle.
+`retrieval_chunks` stores indexed text and optional pgvector embeddings scoped to a user and conversation.
 
 ## Prerequisites
 
@@ -122,7 +123,7 @@ If `OPENROUTER_BASE_URL` is omitted, the API defaults to `https://openrouter.ai/
 - [Nix Devenv](docs/NIX_DEVENV.md) - Local development stack
 - [OpenRouter Setup](docs/OPENROUTER_SETUP.md) - model provider configuration and environment setup
 - [Authentication](docs/AUTHENTICATION.md) - Auth system, OAuth, and API endpoints
-- [Vector Embeddings](docs/VECTOR_EMBEDDINGS.md) - Semantic retrieval with pgvector
+- [Hybrid Retrieval](docs/VECTOR_EMBEDDINGS.md) - Chunking and hybrid search
 - [Chat Compaction](docs/CHAT_COMPACTION.md) - Rolling semantic memory for long conversations
 
 ## License

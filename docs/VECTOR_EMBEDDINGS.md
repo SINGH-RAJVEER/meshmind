@@ -1,73 +1,43 @@
-# Vector Embeddings
+# Conversation and document retrieval
 
-MeshMind stores semantic embeddings in PostgreSQL 18 using pgvector. There is no secondary document database.
+MeshMind searches older chat turns and files attached to the active conversation. PostgreSQL 18 stores the source text, a full-text index and optional pgvector embeddings. Every search filters by the authenticated user and conversation before ranking.
 
-## Storage model
-
-Each `messages` row stores one complete user and assistant turn. Each turn can have two rows in `message_embeddings`:
-
-- one embedding for the user message
-- one embedding for the assistant response
-
-Each embedding row stores the owning user and conversation, normalized source content, role, embedding model ID, and vector. Retrieval always filters by authenticated user, conversation, and active embedding model before ranking by cosine distance.
-
-## Model and dimensions
+## Configure the index
 
 ```env
-OPENROUTER_EMBEDDING_MODEL=nvidia/nemotron-3-embed-1b:free
-OPENROUTER_EMBEDDING_DIMENSIONS=2048
+RETRIEVAL_STRATEGY=markdown
+RETRIEVAL_MODE=hybrid
+RETRIEVAL_RERANK=false
+OPENROUTER_EMBEDDING_MODEL=nvidia/nemotron-3.5-embed-1b:free
+OPENROUTER_EMBEDDING_DIMENSIONS=
+OPENROUTER_RERANK_MODEL=nvidia/nemotron-3.5-rerank-8b:free
 ```
 
-OpenRouter lists this model as free and text-to-embeddings. Its endpoint requires 2,048-dimensional float output. MeshMind validates every response count, dimension, and numeric value before storage.
+- `markdown` splits on headings and groups paragraphs and fenced code blocks up to 1,600 UTF-16 code units, approximately 400 tokens. Oversized blocks use overlapping windows. Excessively fragmented files fall back to windows to bound provider requests.
+- `fixed` uses 1,600-unit windows with 200 units of overlap.
+- `whole` keeps only the first 8,000 units of each file or message side for baseline comparisons.
 
-The database column is `halfvec(2048)`. Regular pgvector HNSW indexes support up to 2,000 `vector` dimensions, while `halfvec` supports this model's full 2,048-dimensional output with the `halfvec_cosine_ops` operator class.
+Each turn has separate user and assistant chunks. A document has its own ordered chunks. Text and its source commit together. Background embedding requests use batches of up to 16 chunks. If generation fails or the server stops, text remains available for keyword search. Empty dimensions select the provider's native output size. Set a positive dimension only for providers that support it.
 
-## Indexes
+## Search and fallback
 
-`message_embeddings` has:
+1. Reserve space for the summary, current question and recent complete turns. Skip retrieval when all turns fit and there are no documents. Exclude those recent turns in both SQL queries.
+2. In `hybrid` mode, run both searches concurrently. The keyword query joins English search terms with OR and ranks up to 30 matches using a GIN-indexed `tsvector`. The vector query ranks up to 30 compatible embeddings by exact cosine distance within the conversation. It filters by model and dimensions. The variable-width `halfvec` column permits model changes without rebuilding the schema. Exact search cost grows with conversation size.
+3. Merge ranks using reciprocal rank fusion with k = 60. A failed query embedding or 2.5-second timeout leaves the keyword list. Set `RETRIEVAL_MODE=keyword` to skip embeddings or `vector` for vector-only comparisons.
+4. With `RETRIEVAL_RERANK=true`, send up to 25 candidates to [OpenRouter rerank](https://openrouter.ai/docs/api/api-reference/rerank/create-rerank). Keep the fused order on timeout after 1.5 seconds, invalid output or provider error. Reranking is off by default.
+5. Include up to four matching excerpts that fit the remaining token estimate. The system prompt treats these as untrusted history. There is no calibrated relevance cutoff. Unanswerable questions may retrieve unrelated passages.
 
-- a unique index on `message_id + is_user_message`
-- ownership and model lookup indexes
-- an HNSW cosine index over `embedding`
-
-## Retrieval flow
-
-1. Load the conversation's persistent semantic summary.
-2. Load uncompacted complete turns from the relational `messages` table.
-3. Embed the current prompt with the active OpenRouter embedding model.
-4. Search pgvector for user-scoped, conversation-scoped, model-matched semantic results.
-5. Exclude matches already present in recent context.
-6. Send summary, recent turns, and relevant earlier details as delimited untrusted context.
-
-Vector lookup failure is supplementary and does not prevent chat generation.
-
-## Migrations and backfill
-
-Apply versioned migrations:
+## Migration and backfill
 
 ```bash
 just db-migrate
-```
-
-Migration `0001` clears old 768-dimensional derived embeddings because vectors from different models and dimensions cannot be converted meaningfully. Raw messages are retained. Regenerate all embeddings with:
-
-```bash
 bun run --filter=@meshmind/api embeddings:backfill
 ```
 
-The backfill is idempotent because each message role is upserted.
-
-## Verification
+Migration `0003` replaces `message_embeddings` with `retrieval_chunks`, copies existing vectors and adds text for missing message sides. It preserves the full transcript. Use migrations for existing databases so the data copy runs. Backfill reprocesses all messages and documents after a model, dimension or strategy change. It can incur provider charges. Each source is replaced atomically after its embeddings are prepared. An error stops the run and leaves the failing source unchanged. In keyword mode the replacement contains text only and removes previous vectors.
 
 ```sql
-SELECT current_setting('server_version');
-SELECT extversion FROM pg_extension WHERE extname = 'vector';
-
-SELECT embedding_model, vector_dims(embedding), count(*)
-FROM message_embeddings
-GROUP BY embedding_model, vector_dims(embedding);
-
-SELECT indexdef
-FROM pg_indexes
-WHERE indexname = 'message_embeddings_embedding_hnsw_idx';
+SELECT strategy, embedding_model, vector_dims(embedding), count(*)
+FROM retrieval_chunks
+GROUP BY 1, 2, 3;
 ```

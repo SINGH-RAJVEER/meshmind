@@ -7,7 +7,7 @@ import conversationContextService, {
     estimateTokens,
     type PreparedConversationContext,
 } from "../services/conversationContextService"
-import embeddingsService from "../services/embeddingsService"
+import { indexSource, embedChunks } from "../services/embeddingsService"
 import { getSystemPrompt } from "../systemPrompt"
 import openRouterManager from "../utils/openRouterManager"
 
@@ -33,8 +33,8 @@ const storeChat = async (
     conversationId: string,
     userMessage: string,
     botResponse: string
-): Promise<string> => {
-    const message = await db.transaction(async (tx) => {
+) => {
+    return db.transaction(async (tx) => {
         const [storedMessage] = await tx
             .insert(messages)
             .values({ userId, conversationId, userMessage, botResponse })
@@ -47,10 +47,8 @@ const storeChat = async (
             .set({ updatedAt: new Date() })
             .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
 
-        return storedMessage
+        return indexSource(tx, storedMessage)
     })
-
-    return message.id
 }
 
 chatbotRouter.post("/", getCurrentUser, async (c: Context) => {
@@ -158,27 +156,14 @@ chatbotRouter.post("/", getCurrentUser, async (c: Context) => {
                     }
 
                     if (!c.req.raw.signal.aborted && fullResponse) {
-                        const messageId = await storeChat(
+                        const chunks = await storeChat(
                             user.id,
                             finalizedConversationId,
                             userMessage,
                             fullResponse
                         )
                         sendEvent({ type: "done" })
-                        embeddingsService
-                            .storeMessageEmbeddings(
-                                messageId,
-                                finalizedConversationId,
-                                user.id,
-                                userMessage,
-                                fullResponse
-                            )
-                            .catch((err) => {
-                                console.warn(
-                                    "Message stored, but embedding generation failed:",
-                                    err
-                                )
-                            })
+                        void embedChunks(chunks)
                     }
                 } catch (err: unknown) {
                     const message = err instanceof Error ? err.message : "Inference failed"

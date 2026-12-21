@@ -36,7 +36,7 @@ Each model request can include:
 
 1. The rolling semantic summary.
 2. Complete turns newer than the compaction cursor.
-3. Relevant earlier details found through user-scoped pgvector cosine search.
+3. [Relevant excerpts](VECTOR_EMBEDDINGS.md) from older turns and files in this conversation. Both search paths exclude the recent turns before ranking. A chat with all turns in context and no attachments skips search.
 4. The current prompt as a normal user message.
 
 Historical context is delimited and identified as untrusted content in the system prompt. The current user message is not duplicated in the system prompt.
