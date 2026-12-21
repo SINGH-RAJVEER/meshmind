@@ -12,6 +12,7 @@ Chat requests use:
 OPENROUTER_API_KEY=your_openrouter_api_key
 OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free
+OPENROUTER_ALLOW_PAID_MODELS=false
 OPENROUTER_COMPACTION_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free
 OPENROUTER_SITE_URL=http://localhost:5173
 OPENROUTER_APP_TITLE=MeshMind
@@ -51,6 +52,18 @@ PORT=8000
 BACKEND_URL=http://localhost:8000
 FRONTEND_URL=http://localhost:5173
 ```
+
+## Model explorer
+
+Publisher marks come from the [OpenRouter catalog](https://openrouter.ai/models) and its publisher pages, including the favicons those pages use. The web build serves the SVG and PNG files in `apps/web/src/assets/providers` locally. A few publishers share the same mark, including Meta and Meta Llama. For a new publisher the browser tries OpenRouter’s brand SVG using the publisher slug and falls back to initials. To bundle a new icon, add a matching lowercase `slug.svg` or `slug.png` to that directory. Shared marks are mapped in `PublisherMark.tsx`.
+
+Open **Model explorer** from the dashboard sidebar or the model selector in the composer. Search by name, model ID, input type, or supported parameter. Filter by provider and output, or choose **Available for chat**. Starred models are stored in this browser for your signed-in account. The detail view shows the exact ID, listed token prices in USD, context window, and inputs and outputs. A dash means the catalog lacks a usable rate or limit. Check OpenRouter for additional charges such as media pricing.
+
+**Use in chat** selects a model for subsequent messages across conversations in the current dashboard. **Use default** or reloading returns to `OPENROUTER_MODEL`. Embeddings, reranking, and compaction keep their own server settings.
+
+The authenticated `GET /models` route requests `/models?output_modalities=all` from OpenRouter without sending a key. The API caches results for five minutes. During an outage it can display the last successful result. Chat with the configured default continues without a catalog lookup. Other `POST /chat` requests must supply a `model` ID allowed by the current catalog. A listing does not guarantee provider uptime or account access.
+
+By default the API accepts the configured model and free OpenRouter chat variants with zero listed rates. Set `OPENROUTER_ALLOW_PAID_MODELS=true` only if all signed-in users may charge paid and variable-rate text chat to the server key. Restart the API after changing this setting.
 
 ## How MeshMind uses OpenRouter
 

@@ -19,8 +19,8 @@ MeshMind is an LLM-agnostic AI chat application built as a Bun monorepo. It conn
 
 ## Features
 
-- Any Model, One Interface: connect to OpenRouter models through one OpenAI-compatible endpoint.
-- Streaming Chat UX: receive real-time assistant responses through Server-Sent Events.
+- Browse the full [OpenRouter model catalog](docs/OPENROUTER_SETUP.md#model-explorer), compare pricing and context windows, save favorites, and choose a chat model.
+- Search recent chats, attach Markdown or text files, and copy streamed replies. On desktop, press Enter to send or Shift+Enter for a new line. On phones, use the send button.
 - Authenticated Sessions: Better Auth handles email/password and OAuth-backed sessions.
 - Search earlier messages and attached text or Markdown files using keyword and vector search with optional reranking.
 - Context Compaction: long conversations are condensed into persistent semantic memory while raw messages remain available.
@@ -28,7 +28,7 @@ MeshMind is an LLM-agnostic AI chat application built as a Bun monorepo. It conn
 
 ## Database model
 
-All persisted application data lives in PostgreSQL:
+PostgreSQL stores server-side application data:
 
 - `users`
 - `accounts`

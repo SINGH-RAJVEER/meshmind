@@ -17,6 +17,7 @@ Local dev preview is managed by Nix devenv. `just dev` starts PostgreSQL 18 with
 - `src/routes/auth.ts` - auth route mounting and profile endpoint
 - `src/routes/chat.ts` - chat streaming, history, and conversation deletion
 - `src/routes/documents.ts` - authenticated attachment upload, listing and removal
+- `src/services/modelCatalog.ts` - OpenRouter catalog cache and chat eligibility
 - `src/services/chunking.ts` - whole, fixed and Markdown strategies
 - `src/services/ranking.ts` - reciprocal rank fusion and provider result validation
 - `src/utils/rerankManager.ts` - optional OpenRouter reranking
@@ -31,8 +32,12 @@ Local dev preview is managed by Nix devenv. `just dev` starts PostgreSQL 18 with
 ### `apps/web`
 
 - `src/components` - UI screens and reusable primitives
-- `src/components/Login.tsx` - login form with the MeshMind display wordmark
-- `src/components/Dashboard.tsx` - responsive chat shell with independently scrolling messages, a bottom-pinned composer, and conversation summary metadata in the sidebar
+- `src/components/AuthScreen.tsx` - shared sign-in and registration forms with password visibility controls
+- `src/components/Dashboard.tsx` - responsive chat, suggested prompts, streamed Markdown, copy controls and a multiline composer
+- `src/components/ChatNavigation.tsx` - desktop sidebar and mobile drawer with conversation summaries and search across loaded messages
+- `src/components/Brand.tsx` - MeshMind wordmark, ribbon and loading state. DM Sans and Fraunces ship with the web build.
+- `src/components/ModelExplorer.tsx` and `ModelDetails.tsx` - searchable OpenRouter catalog, browser-local favorites, and chat model selection
+- `src/components/PublisherMark.tsx` - local publisher logos, shared aliases and fallback icons for new publishers
 - `src/components/Attachments.tsx` - conversation file controls
 - `src/components/ui/sidebar.tsx` - collapsible sidebar layout primitive with a rail-mounted expansion control
 - `src/hooks` - auth and chat hooks
@@ -57,7 +62,7 @@ Drizzle owns the PostgreSQL schema and connection layer.
 
 ## Database tables
 
-MeshMind stores all persisted data in PostgreSQL:
+MeshMind stores server-side application data in PostgreSQL:
 
 - `users`
 - `accounts`
