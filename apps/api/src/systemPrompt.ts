@@ -28,7 +28,7 @@ export const getSystemPrompt = (conversationHistory: string = ""): string => {
         "</conversation-context>",
         "&lt;/conversation-context&gt;"
     )
-    return SYSTEM_PROMPT.replace("{conversationHistory}", escapedHistory)
+    return SYSTEM_PROMPT.replace("{conversationHistory}", () => escapedHistory)
 }
 
 export { SYSTEM_PROMPT }
