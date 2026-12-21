@@ -123,7 +123,7 @@ If `OPENROUTER_BASE_URL` is omitted, the API defaults to `https://openrouter.ai/
 - [Nix Devenv](docs/NIX_DEVENV.md) - Local development stack
 - [OpenRouter Setup](docs/OPENROUTER_SETUP.md) - model provider configuration and environment setup
 - [Authentication](docs/AUTHENTICATION.md) - Auth system, OAuth, and API endpoints
-- [Hybrid Retrieval](docs/VECTOR_EMBEDDINGS.md) - Chunking, attachments and search
+- [Hybrid Retrieval](docs/VECTOR_EMBEDDINGS.md) - Chunking, attachments, search and retrieval evaluation
 - [Chat Compaction](docs/CHAT_COMPACTION.md) - Rolling semantic memory for long conversations
 
 ## License

@@ -49,3 +49,27 @@ SELECT strategy, embedding_model, vector_dims(embedding), count(*)
 FROM retrieval_chunks
 GROUP BY 1, 2, 3;
 ```
+
+## Evaluate retrieval
+
+Create a separate database on your development PostgreSQL server. Use the same connection settings as the API.
+
+```bash
+createdb -h localhost -U postgres meshmind_eval
+POSTGRES_DB=meshmind_eval bun run --filter=@meshmind/database db:migrate
+bun run retrieval:eval
+RETRIEVAL_STRATEGY=fixed bun run retrieval:eval
+RETRIEVAL_STRATEGY=whole bun run retrieval:eval
+```
+
+The default evaluation uses only local keyword search. The runner verifies the database name, inserts 36 synthetic documents in a new conversation, runs 60 queries and removes its temporary user and data. Eighteen questions each cover exact terms, paraphrases and two-part requests. Six have no answer. Evidence labels are text spans shared across strategies.
+
+To test provider-backed retrieval, supply a working key and opt in explicitly. These runs send synthetic text to the provider and may consume credits or hit rate limits. A failed provider call invalidates the run.
+
+```bash
+RETRIEVAL_MODE=vector bun run retrieval:eval --live
+RETRIEVAL_MODE=hybrid bun run retrieval:eval --live
+RETRIEVAL_MODE=hybrid RETRIEVAL_RERANK=true bun run retrieval:eval --live
+```
+
+The JSON report includes candidate recall@20, final nDCG@4 and MRR@4 for answerable questions, the share of unanswerable questions returning any result, p95 search latency in milliseconds and the mean estimated tokens in returned excerpts before chat budgeting. Compare the same corpus and model settings before enabling reranking. The synthetic results do not predict production quality.

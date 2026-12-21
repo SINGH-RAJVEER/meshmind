@@ -20,6 +20,7 @@ Local dev preview is managed by Nix devenv. `just dev` starts PostgreSQL 18 with
 - `src/services/chunking.ts` - whole, fixed and Markdown strategies
 - `src/services/ranking.ts` - reciprocal rank fusion and provider result validation
 - `src/utils/rerankManager.ts` - optional OpenRouter reranking
+- `src/scripts/evaluateRetrieval.ts` - isolated retrieval benchmarks
 - `src/middleware/auth.ts` - authenticated user middleware
 - `src/services/embeddingsService.ts` - hybrid search and source indexing
 - `src/services/conversationContextService.ts` - context budgeting, semantic retrieval, and rolling summary compaction
@@ -83,7 +84,7 @@ bun run format
 bun test
 ```
 
-Bun tests cover chunking, ranking, compaction planning, embedding response validation, system-prompt context isolation, and fragmented SSE parsing.
+Bun tests cover chunking, ranking, retrieval metrics, compaction planning, embedding response validation, system-prompt context isolation, and fragmented SSE parsing.
 
 ## Build and development
 

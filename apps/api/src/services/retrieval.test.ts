@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { score } from "../scripts/retrievalMetrics"
 import { chunkText } from "./chunking"
 import { applyRerank, fuseRanks } from "./ranking"
 
@@ -40,4 +41,14 @@ describe("ranking", () => {
         expect(() => applyRerank(["a"], [first])).toThrow()
         expect(() => applyRerank(["a"], [])).toThrow()
     })
+})
+
+test("scores unique evidence spans separately from unanswerable queries", () => {
+    const passages = ["noise", "one", "one", "two"].map((content) => ({ content }))
+    const result = score(["one", "two"], passages.slice(0, 3), passages)
+    expect(result.recall20).toBe(0.5)
+    expect(result.mrr4).toBe(0.5)
+    expect(result.ndcg4).toBeCloseTo((1 / Math.log2(3) + 1 / Math.log2(5)) / (1 + 1 / Math.log2(3)))
+    expect(score([], [], passages)).toEqual({ falsePositive: 1 })
+    expect(score([], [], [])).toEqual({ falsePositive: 0 })
 })

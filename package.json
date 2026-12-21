@@ -22,6 +22,7 @@
         "format:check": "bun fmt --check",
         "test": "bun test",
         "test:aot": "bun test --aot",
+        "retrieval:eval": "POSTGRES_DB=meshmind_eval bun apps/api/src/scripts/evaluateRetrieval.ts",
         "clean": "bun run --filter '*' clean && rm -rf node_modules"
     },
     "devDependencies": {
