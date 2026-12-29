@@ -54,3 +54,15 @@ export async function closeConnection(): Promise<void> {
 }
 
 export default db
+
+export function connectWorker(url: string) {
+    const host = new URL(url).hostname
+    const local = host === "localhost" || host === "127.0.0.1"
+    const client = postgres(url, {
+        ssl: !local,
+        max: 2,
+        prepare: false,
+        connect_timeout: 8,
+    })
+    return drizzle(client, { schema })
+}

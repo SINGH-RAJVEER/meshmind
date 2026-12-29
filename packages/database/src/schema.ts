@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm"
 import {
+    bigint,
     boolean,
     check,
     customType,
@@ -93,10 +94,11 @@ export const verification = pgTable(
     "verification",
     {
         id: uuid("id").primaryKey().defaultRandom(),
-        identifier: varchar("identifier", { length: 255 }).notNull(),
-        value: varchar("value", { length: 255 }).notNull(),
+        identifier: text("identifier").notNull(),
+        value: text("value").notNull(),
         expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (table) => ({
         identifierIdx: index("verification_identifier_idx").on(table.identifier),
@@ -231,3 +233,30 @@ export type NewConversation = typeof conversations.$inferInsert
 
 export type Message = typeof messages.$inferSelect
 export type NewMessage = typeof messages.$inferInsert
+
+export const passkeys = pgTable(
+    "passkeys",
+    {
+        id: uuid("id").primaryKey().defaultRandom(),
+        userId: uuid("user_id")
+            .notNull()
+            .references(() => users.id, { onDelete: "cascade" }),
+        name: text("name"),
+        publicKey: text("public_key").notNull(),
+        credentialID: text("credential_id").notNull().unique(),
+        counter: integer("counter").notNull(),
+        deviceType: text("device_type").notNull(),
+        backedUp: boolean("backed_up").notNull(),
+        transports: text("transports"),
+        createdAt: timestamp("created_at", { withTimezone: true }),
+        aaguid: text("aaguid"),
+    },
+    (table) => ({ userIdx: index("passkeys_user_idx").on(table.userId) })
+)
+
+export const rateLimits = pgTable("auth_rate_limits", {
+    id: uuid("id").primaryKey().defaultRandom(),
+    key: text("key").notNull().unique(),
+    count: integer("count").notNull(),
+    lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+})
