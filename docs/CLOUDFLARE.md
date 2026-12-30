@@ -51,7 +51,17 @@ Email delivery is pending. To enable it, configure a [sending domain](https://de
 
 When replacing the database, apply the migrations above to the new database before changing the production `DATABASE_URL` secret. The database must accept TLS connections from Workers and support the vector extension and `halfvec`. Confirm that API health returns HTTP 200 after updating the secret.
 
-## Redeploy
+## Continuous delivery
+
+[Check and deploy](https://github.com/SINGH-RAJVEER/meshmind/actions/workflows/ci.yml) runs on pull requests to `main`, pushes to `main` and manual runs. It installs the locked workspace, checks formatting, lint and types, migrates a fresh PostgreSQL 18 service with pgvector, exercises sign-in with a simulated mailbox, and builds the Bun API, Worker, Pages frontend and proxy.
+
+After checks pass, the current tip of `main` can deploy through GitHub's `production` environment. Pull requests run checks only. Deployments run one at a time. The workflow publishes the private Worker first, then Pages, and verifies the deployed login HTML and database health. If a deployment fails after the Worker changes, check both services before retrying. To roll back a release, revert the change on `main` and let the workflow publish the revert.
+
+The environment allows only the `main` branch. Store `CLOUDFLARE_ACCOUNT_ID` and a dedicated `CLOUDFLARE_API_TOKEN` with Workers Scripts Write and Pages Write for the deployment account in its secrets. The publish step alone receives these credentials. The database and application secrets stay on the Worker.
+
+For schema changes, apply backward-compatible migrations to Neon before deployment. Verify the last applied entry in `drizzle.__drizzle_migrations` against the repository journal, then set the `production` environment variable `PRODUCTION_MIGRATION` to the matching tag, currently `0005_verification_text`. This is a manual record. The workflow checks it against the latest journal entry and blocks a mismatch. Re-run the workflow on `main` after updating the variable.
+
+## Manual redeploy
 
 From `apps/api`, run `bunx wrangler deploy --env production` to update the Worker. Add `--dry-run` to check the bundle locally. The top-level variables target local development. Always select the production environment for the live Worker.
 
