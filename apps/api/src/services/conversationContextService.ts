@@ -1,4 +1,5 @@
-import { conversations, db, messages, documents } from "@meshmind/database"
+import { currentDatabase } from "../database"
+import { conversations, messages, documents } from "@meshmind/database"
 import { and, asc, eq, isNull, sql } from "drizzle-orm"
 import openRouterManager from "../utils/openRouterManager"
 import { search, type Match } from "./embeddingsService"
@@ -74,7 +75,7 @@ class ConversationContextService {
         conversationId: string,
         currentMessage: string
     ): Promise<PreparedConversationContext> {
-        const [conversation] = await db
+        const [conversation] = await currentDatabase()
             .select({
                 summary: conversations.summary,
                 summaryUpdatedAt: conversations.summaryUpdatedAt,
@@ -91,7 +92,7 @@ class ConversationContextService {
             throw new ConversationNotFoundError("Conversation not found")
         }
 
-        const history = await db
+        const history = await currentDatabase()
             .select()
             .from(messages)
             .where(and(eq(messages.conversationId, conversationId), eq(messages.userId, userId)))
@@ -138,7 +139,7 @@ class ConversationContextService {
                     const nextCompactedThroughMessageId =
                         turnsToCompact[turnsToCompact.length - 1]?.id
 
-                    const [updatedConversation] = await db
+                    const [updatedConversation] = await currentDatabase()
                         .update(conversations)
                         .set({
                             summary: updatedSummary,
@@ -172,7 +173,7 @@ class ConversationContextService {
                         )
                         compacted = true
                     } else {
-                        const [latestConversation] = await db
+                        const [latestConversation] = await currentDatabase()
                             .select()
                             .from(conversations)
                             .where(

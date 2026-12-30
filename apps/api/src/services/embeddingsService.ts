@@ -1,4 +1,5 @@
-import { db, queryClient, retrievalChunks } from "@meshmind/database"
+import { currentDatabase } from "../database"
+import { type db, retrievalChunks } from "@meshmind/database"
 import { eq, sql } from "drizzle-orm"
 import embeddingsManager from "../utils/embeddingsManager"
 import { rerank } from "../utils/rerankManager"
@@ -74,7 +75,7 @@ export async function reindex(source: Source) {
     else {
         for await (const batch of batches(rows)) replacements.push(...batch)
     }
-    await db.transaction(async (tx) => {
+    await currentDatabase().transaction(async (tx) => {
         const column = "content" in source ? retrievalChunks.documentId : retrievalChunks.messageId
         await tx.delete(retrievalChunks).where(eq(column, source.id))
         if (replacements.length) await tx.insert(retrievalChunks).values(replacements)
@@ -89,7 +90,7 @@ export async function embedChunks(chunks: Chunk[]) {
             const values = batch.map(
                 ({ id, embedding }) => sql`(${id}::uuid, ${JSON.stringify(embedding)}::halfvec)`
             )
-            await db.execute(sql`
+            await currentDatabase().execute(sql`
                 UPDATE retrieval_chunks AS c
                 SET embedding = v.embedding, embedding_model = ${embeddingsManager.getEmbeddingModel()}
                 FROM (VALUES ${sql.join(values, sql`, `)}) AS v(id, embedding)
@@ -112,6 +113,7 @@ export async function search(
     recent: string[] = []
 ) {
     const prompt = query.slice(0, 8000).toWellFormed()
+    const queryClient = currentDatabase().$client
     const select = queryClient`
         SELECT c.id, c.content, c.is_user_message AS "isUserMessage", d.name AS "documentName"
         FROM retrieval_chunks c

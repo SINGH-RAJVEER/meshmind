@@ -57,7 +57,6 @@ export function catalogModel(
 
 const ttl = 5 * 60_000
 let cache: ModelCatalog | undefined
-let pending: Promise<ModelCatalog> | undefined
 
 async function loadCatalog(): Promise<ModelCatalog> {
     const response = await fetch(`${resolveOpenRouterBaseUrl()}/models?output_modalities=all`, {
@@ -75,14 +74,10 @@ async function loadCatalog(): Promise<ModelCatalog> {
 
 export function getCatalog(): Promise<ModelCatalog> {
     if (cache && Date.now() - cache.fetchedAt < ttl) return Promise.resolve(cache)
-    pending ??= loadCatalog()
-        .catch((error) => {
-            console.warn("OpenRouter catalog unavailable", error)
-            if (cache) return { ...cache, stale: true }
-            throw error
-        })
-        .finally(() => {
-            pending = undefined
-        })
-    return pending
+    // Only completed data can be reused across Worker requests.
+    return loadCatalog().catch((error) => {
+        console.warn("OpenRouter catalog unavailable", error)
+        if (cache) return { ...cache, stale: true }
+        throw error
+    })
 }

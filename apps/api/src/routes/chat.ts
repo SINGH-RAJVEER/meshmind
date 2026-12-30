@@ -1,7 +1,7 @@
-import { conversations, db, messages } from "@meshmind/database"
+import { currentDatabase, trackWork } from "../database"
+import { conversations, messages } from "@meshmind/database"
 import { and, desc, eq } from "drizzle-orm"
 import { type Context, Hono } from "hono"
-import { getCurrentUser } from "../middleware/auth"
 import conversationContextService, {
     ConversationNotFoundError,
     estimateTokens,
@@ -26,7 +26,7 @@ const encodeSseEvent = (payload: Record<string, unknown>): Uint8Array =>
     encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)
 
 const createNewConversation = async (userId: string, conversationId: string): Promise<void> => {
-    await db.insert(conversations).values({ id: conversationId, userId })
+    await currentDatabase().insert(conversations).values({ id: conversationId, userId })
 }
 
 const storeChat = async (
@@ -35,7 +35,7 @@ const storeChat = async (
     userMessage: string,
     botResponse: string
 ) => {
-    return db.transaction(async (tx) => {
+    return currentDatabase().transaction(async (tx) => {
         const [storedMessage] = await tx
             .insert(messages)
             .values({ userId, conversationId, userMessage, botResponse })
@@ -52,7 +52,7 @@ const storeChat = async (
     })
 }
 
-chatbotRouter.post("/", getCurrentUser, async (c: Context) => {
+chatbotRouter.post("/", async (c: Context) => {
     try {
         const user = c.get("user") as { id: string } | undefined
         if (!user) return c.json({ detail: "Unauthorized" }, 401)
@@ -119,6 +119,8 @@ chatbotRouter.post("/", getCurrentUser, async (c: Context) => {
         }
 
         const finalizedConversationId = conversationId
+        const finished = Promise.withResolvers<void>()
+        trackWork(finished.promise)
         const responseStream = new ReadableStream<Uint8Array>({
             async start(controller) {
                 let fullResponse = ""
@@ -178,7 +180,7 @@ chatbotRouter.post("/", getCurrentUser, async (c: Context) => {
                             fullResponse
                         )
                         sendEvent({ type: "done" })
-                        void embedChunks(chunks)
+                        trackWork(embedChunks(chunks))
                     }
                 } catch (err: unknown) {
                     const message = err instanceof Error ? err.message : "Inference failed"
@@ -186,6 +188,7 @@ chatbotRouter.post("/", getCurrentUser, async (c: Context) => {
                     sendEvent({ type: "error", content: message })
                 } finally {
                     closeStream()
+                    finished.resolve()
                 }
             },
             cancel(reason) {
@@ -201,7 +204,7 @@ chatbotRouter.post("/", getCurrentUser, async (c: Context) => {
     }
 })
 
-chatbotRouter.get("/history", getCurrentUser, async (c: Context) => {
+chatbotRouter.get("/history", async (c: Context) => {
     try {
         const user = c.get("user") as { id: string } | undefined
         if (!user) return c.json({ detail: "Unauthorized" }, 401)
@@ -210,7 +213,7 @@ chatbotRouter.get("/history", getCurrentUser, async (c: Context) => {
         const limit = Number.isFinite(requestedLimit)
             ? Math.min(Math.max(requestedLimit, 1), 100)
             : 10
-        const ownedConversations = await db
+        const ownedConversations = await currentDatabase()
             .select()
             .from(conversations)
             .where(eq(conversations.userId, user.id))
@@ -224,7 +227,7 @@ chatbotRouter.get("/history", getCurrentUser, async (c: Context) => {
         const messagesByConversation = new Map(
             await Promise.all(
                 ownedConversations.map(async (conversation) => {
-                    const recentMessages = await db
+                    const recentMessages = await currentDatabase()
                         .select()
                         .from(messages)
                         .where(
@@ -262,7 +265,7 @@ chatbotRouter.get("/history", getCurrentUser, async (c: Context) => {
     }
 })
 
-chatbotRouter.delete("/:conversationId", getCurrentUser, async (c: Context) => {
+chatbotRouter.delete("/:conversationId", async (c: Context) => {
     try {
         const user = c.get("user") as { id: string } | undefined
         if (!user) return c.json({ detail: "Unauthorized" }, 401)
@@ -272,7 +275,7 @@ chatbotRouter.delete("/:conversationId", getCurrentUser, async (c: Context) => {
             return c.json({ detail: "conversationId is required" }, 400)
         }
 
-        const deleted = await db
+        const deleted = await currentDatabase()
             .delete(conversations)
             .where(and(eq(conversations.id, conversationId), eq(conversations.userId, user.id)))
             .returning({ id: conversations.id })

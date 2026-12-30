@@ -1,8 +1,8 @@
-import { conversations, db, documents } from "@meshmind/database"
+import { currentDatabase, trackWork } from "../database"
+import { conversations, documents } from "@meshmind/database"
 import { and, desc, eq } from "drizzle-orm"
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
-import { getCurrentUser } from "../middleware/auth"
 import { embedChunks, indexSource } from "../services/embeddingsService"
 
 const maxBytes = 256 * 1024
@@ -14,12 +14,10 @@ const metadata = {
 }
 export const documentRouter = new Hono<{ Variables: { user: { id: string } } }>()
 
-documentRouter.use("*", getCurrentUser)
-
 documentRouter.get("/:conversationId", async (c) => {
     const id = c.req.param("conversationId")
     if (!uuid.test(id)) return c.json({ detail: "Invalid conversation" }, 400)
-    const files = await db
+    const files = await currentDatabase()
         .select(metadata)
         .from(documents)
         .where(and(eq(documents.userId, c.get("user").id), eq(documents.conversationId, id)))
@@ -53,7 +51,7 @@ documentRouter.post("/", bodyLimit({ maxSize: maxBytes + 8192 }), async (c) => {
     ) {
         return c.json({ detail: "Invalid conversation" }, 400)
     }
-    const result = await db.transaction(async (tx) => {
+    const result = await currentDatabase().transaction(async (tx) => {
         const id = conversationId ?? crypto.randomUUID()
         if (conversationId) {
             const [owned] = await tx
@@ -74,14 +72,14 @@ documentRouter.post("/", bodyLimit({ maxSize: maxBytes + 8192 }), async (c) => {
         return { doc, chunks }
     })
     if (!result) return c.json({ detail: "Conversation not found" }, 404)
-    void embedChunks(result.chunks)
+    trackWork(embedChunks(result.chunks))
     return c.json(result.doc, 201)
 })
 
 documentRouter.delete("/:id", async (c) => {
     const id = c.req.param("id")
     if (!uuid.test(id)) return c.json({ detail: "Invalid document" }, 400)
-    const [deleted] = await db
+    const [deleted] = await currentDatabase()
         .delete(documents)
         .where(and(eq(documents.id, id), eq(documents.userId, c.get("user").id)))
         .returning({ id: documents.id })
