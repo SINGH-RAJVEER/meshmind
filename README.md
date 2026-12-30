@@ -17,6 +17,8 @@ MeshMind is an LLM-agnostic AI chat application built as a Bun monorepo. It conn
 - `packages/types` - shared TypeScript types
 - `docs` - setup and architecture notes
 
+The web frontend is implemented with React and Vite.
+
 ## Features
 
 - Browse the full [OpenRouter model catalog](docs/OPENROUTER_SETUP.md#model-explorer), compare pricing and context windows, save favorites, and choose a chat model.
