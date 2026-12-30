@@ -1,3 +1,4 @@
+import Passkeys from "./Passkeys"
 import {
     Compass,
     LogOut,
@@ -96,6 +97,7 @@ export default function ChatNavigation(props: {
                     <Compass />
                     <Show when={!props.collapsed}>Model explorer</Show>
                 </Button>
+                <Passkeys collapsed={props.collapsed} />
             </nav>
             <Show when={!props.collapsed}>
                 <div class="relative mx-4 mt-3">

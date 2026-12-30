@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios"
 import { createContext, createSignal, type JSX, onMount, useContext } from "solid-js"
 import authAPI from "../api/authApi"
 
@@ -11,6 +12,7 @@ interface AuthContextType {
     user: () => User | null
     token: () => string | null
     isReady: () => boolean
+    unavailable: () => boolean
     isAuthenticated: () => boolean
     updateAuth: (userData: User | null, authToken: string | null) => void
     refreshSession: () => Promise<boolean>
@@ -34,6 +36,7 @@ export function AuthProvider(props: { children: JSX.Element }) {
         typeof window !== "undefined" ? localStorage.getItem("auth-token") : null
     )
     const [sessionAuthenticated, setSessionAuthenticated] = createSignal(false)
+    const [unavailable, setUnavailable] = createSignal(false)
     const [isReady, setIsReady] = createSignal(false)
 
     const normalizeUser = (userData: {
@@ -78,6 +81,7 @@ export function AuthProvider(props: { children: JSX.Element }) {
     const refreshSession = async () => {
         try {
             const session = (await authAPI.getSession()) as SessionResponse
+            setUnavailable(false)
             const sessionUser = extractSessionUser(session)
 
             if (!sessionUser) {
@@ -88,7 +92,8 @@ export function AuthProvider(props: { children: JSX.Element }) {
             setUser(normalizeUser(sessionUser))
             setSessionAuthenticated(true)
             return true
-        } catch (_error) {
+        } catch (error) {
+            setUnavailable(isAxiosError(error) && error.response?.status === 503)
             clearAuthState()
             return false
         } finally {
@@ -108,6 +113,7 @@ export function AuthProvider(props: { children: JSX.Element }) {
         user,
         token,
         isReady,
+        unavailable,
         isAuthenticated: () => sessionAuthenticated() && !!user(),
         updateAuth,
         refreshSession,

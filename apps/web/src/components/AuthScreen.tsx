@@ -1,6 +1,9 @@
-import { A } from "@solidjs/router"
-import { ArrowRight, Eye, EyeOff, Github } from "lucide-solid"
+import { A, useNavigate } from "@solidjs/router"
+import { ArrowRight, Eye, EyeOff, Github, KeyRound } from "lucide-solid"
 import { createSignal, Show } from "solid-js"
+import { authClient, supportsPasskeys } from "../api/passkeys"
+import { useAuthStore } from "../store/authStore"
+import EmailCode from "./EmailCode"
 import authAPI from "../api/authApi"
 import { useLogin } from "../hooks/useLogin"
 import { useRegister } from "../hooks/useRegister"
@@ -34,10 +37,29 @@ const GoogleLogo = () => (
 )
 
 export default function AuthScreen(props: { register?: boolean }) {
+    const emailCode = import.meta.env["VITE_EMAIL_CODE"] === "true"
+    const navigate = useNavigate()
+    const { refreshSession, unavailable } = useAuthStore()
+    async function signedIn() {
+        if (!(await refreshSession())) throw new Error("Session unavailable")
+        navigate("/dashboard")
+    }
+    async function signInWithPasskey() {
+        setConnecting(true)
+        try {
+            const result = await authClient.signIn.passkey()
+            if (result.error) toast.error(result.error.message || "Passkey sign-in was cancelled.")
+            else await signedIn()
+        } catch {
+            toast.error("Could not sign in with this passkey.")
+        } finally {
+            setConnecting(false)
+        }
+    }
     const auth = props.register ? useRegister() : useLogin()
-    const [oauth, setOauth] = createSignal(false)
+    const [connecting, setConnecting] = createSignal(false)
     const [visible, setVisible] = createSignal(false)
-    const busy = () => auth.isPending() || oauth()
+    const busy = () => auth.isPending() || connecting() || unavailable()
 
     function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
         event.preventDefault()
@@ -57,11 +79,11 @@ export default function AuthScreen(props: { register?: boolean }) {
 
     async function connect(provider: "google" | "github") {
         try {
-            setOauth(true)
+            setConnecting(true)
             await authAPI.signInWithOAuth(provider)
         } catch {
             toast.error(`Failed to redirect to ${provider}`)
-            setOauth(false)
+            setConnecting(false)
         }
     }
 
@@ -84,105 +106,147 @@ export default function AuthScreen(props: { register?: boolean }) {
             <section class="auth-panel">
                 <div>
                     <h1 class="font-wordmark">
-                        {props.register ? "Create an account" : "Welcome back"}
+                        {emailCode
+                            ? "Sign in to MeshMind"
+                            : props.register
+                              ? "Create an account"
+                              : "Welcome back"}
                     </h1>
-                    <p>
-                        {props.register ? "Already have an account?" : "New to MeshMind?"}{" "}
-                        <A href={props.register ? "/login" : "/register"}>
-                            {props.register ? "Sign in" : "Sign up"}
-                        </A>
-                    </p>
-                    <form onSubmit={submit}>
-                        <Show when={props.register}>
-                            <label>
-                                Username
-                                <Input
-                                    name="username"
-                                    autoComplete="username"
-                                    required
-                                    placeholder="Your name"
-                                />
-                            </label>
-                        </Show>
-                        <label>
-                            Email address
-                            <Input
-                                name="email"
-                                type="email"
-                                autoComplete="email"
-                                required
-                                placeholder="you@example.com"
-                            />
-                        </label>
-                        <div class="relative">
-                            <label for="password">Password</label>
-                            <Input
-                                id="password"
-                                name="password"
-                                type={visible() ? "text" : "password"}
-                                autoComplete={props.register ? "new-password" : "current-password"}
-                                minLength={props.register ? 8 : undefined}
-                                required
-                                placeholder={
-                                    props.register ? "At least 8 characters" : "Enter your password"
-                                }
-                            />
+                    <Show when={unavailable()}>
+                        <p role="status">
+                            Sign-in is temporarily unavailable.{" "}
                             <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                aria-label={visible() ? "Hide password" : "Show password"}
-                                className="absolute bottom-1 right-1 text-muted-foreground"
-                                onClick={() => setVisible(!visible())}
+                                variant="link"
+                                className="p-0"
+                                onClick={() => void refreshSession()}
                             >
-                                {visible() ? <EyeOff /> : <Eye />}
+                                Try again
                             </Button>
-                        </div>
-                        <Show when={props.register}>
+                        </p>
+                    </Show>
+                    <Show
+                        when={!emailCode}
+                        fallback={
+                            <EmailCode busy={busy()} setBusy={setConnecting} signedIn={signedIn} />
+                        }
+                    >
+                        <p>
+                            {props.register ? "Already have an account?" : "New to MeshMind?"}{" "}
+                            <A href={props.register ? "/login" : "/register"}>
+                                {props.register ? "Sign in" : "Sign up"}
+                            </A>
+                        </p>
+                        <form onSubmit={submit}>
+                            <Show when={props.register}>
+                                <label>
+                                    Username
+                                    <Input
+                                        name="username"
+                                        autoComplete="username"
+                                        required
+                                        placeholder="Your name"
+                                    />
+                                </label>
+                            </Show>
                             <label>
-                                Confirm password
+                                Email address
                                 <Input
-                                    name="confirm-password"
-                                    type={visible() ? "text" : "password"}
-                                    autoComplete="new-password"
+                                    name="email"
+                                    type="email"
+                                    autoComplete="email"
                                     required
-                                    placeholder="Repeat your password"
+                                    placeholder="you@example.com"
                                 />
                             </label>
-                        </Show>
-                        <Button type="submit" disabled={busy()}>
-                            {props.register
-                                ? auth.isPending()
-                                    ? "Creating account…"
-                                    : "Sign up with email"
-                                : auth.isPending()
-                                  ? "Signing in…"
-                                  : "Sign in with email"}
-                            <ArrowRight />
+                            <div class="relative">
+                                <label for="password">Password</label>
+                                <Input
+                                    id="password"
+                                    name="password"
+                                    type={visible() ? "text" : "password"}
+                                    autoComplete={
+                                        props.register ? "new-password" : "current-password"
+                                    }
+                                    minLength={props.register ? 8 : undefined}
+                                    required
+                                    placeholder={
+                                        props.register
+                                            ? "At least 8 characters"
+                                            : "Enter your password"
+                                    }
+                                />
+                                <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="ghost"
+                                    aria-label={visible() ? "Hide password" : "Show password"}
+                                    className="absolute bottom-1 right-1 text-muted-foreground"
+                                    onClick={() => setVisible(!visible())}
+                                >
+                                    {visible() ? <EyeOff /> : <Eye />}
+                                </Button>
+                            </div>
+                            <Show when={props.register}>
+                                <label>
+                                    Confirm password
+                                    <Input
+                                        name="confirm-password"
+                                        type={visible() ? "text" : "password"}
+                                        autoComplete="new-password"
+                                        required
+                                        placeholder="Repeat your password"
+                                    />
+                                </label>
+                            </Show>
+                            <Button type="submit" disabled={busy()}>
+                                {props.register
+                                    ? auth.isPending()
+                                        ? "Creating account…"
+                                        : "Sign up with email"
+                                    : auth.isPending()
+                                      ? "Signing in…"
+                                      : "Sign in with email"}
+                                <ArrowRight />
+                            </Button>
+                        </form>
+                    </Show>
+                    <Show when={!emailCode || supportsPasskeys}>
+                        <div class="flex items-center gap-4 my-6 text-xs text-muted-foreground">
+                            <Separator className="flex-1" /> Or continue with{" "}
+                            <Separator className="flex-1" />
+                        </div>
+                    </Show>
+                    <Show when={supportsPasskeys && (emailCode || !props.register)}>
+                        <Button
+                            variant="outline"
+                            className="mb-3 w-full"
+                            disabled={busy()}
+                            onClick={signInWithPasskey}
+                        >
+                            <KeyRound />
+                            Sign in with a passkey
                         </Button>
-                    </form>
-                    <div class="flex items-center gap-4 my-6 text-xs text-muted-foreground">
-                        <Separator className="flex-1" /> Or continue with{" "}
-                        <Separator className="flex-1" />
-                    </div>
-                    <div class="auth-providers">
-                        <Show when={import.meta.env["VITE_GOOGLE_CLIENT_ID"]}>
+                    </Show>
+                    <Show when={!emailCode}>
+                        <div class="auth-providers">
+                            <Show when={import.meta.env["VITE_GOOGLE_CLIENT_ID"]}>
+                                <Button
+                                    variant="outline"
+                                    disabled={busy()}
+                                    onClick={() => connect("google")}
+                                >
+                                    <GoogleLogo /> Google
+                                </Button>
+                            </Show>
                             <Button
                                 variant="outline"
                                 disabled={busy()}
-                                onClick={() => connect("google")}
+                                onClick={() => connect("github")}
                             >
-                                <GoogleLogo /> Google
+                                <Github /> GitHub
                             </Button>
-                        </Show>
-                        <Button
-                            variant="outline"
-                            disabled={busy()}
-                            onClick={() => connect("github")}
-                        >
-                            <Github /> GitHub
-                        </Button>
-                    </div>
+                        </div>
+                    </Show>
                 </div>
             </section>
         </main>
