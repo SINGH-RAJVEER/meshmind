@@ -1,5 +1,5 @@
 import { db } from "@meshmind/database"
-import { drizzleAdapter } from "better-auth/adapters/drizzle"
+import { authDatabase, meshMindPasskeys } from "./authConfig"
 import { betterAuth } from "better-auth/minimal"
 import { github, google } from "better-auth/social-providers"
 import { ALLOWED_FRONTEND_ORIGINS, BACKEND_URL, FRONTEND_URL } from "./config"
@@ -7,7 +7,7 @@ import { ALLOWED_FRONTEND_ORIGINS, BACKEND_URL, FRONTEND_URL } from "./config"
 const authSecret = process.env["BETTER_AUTH_SECRET"] || "local-dev-super-secret"
 
 const auth = betterAuth({
-    database: drizzleAdapter(db, { provider: "pg", usePlural: true }),
+    database: authDatabase(db),
     advanced: {
         database: {
             generateId: "uuid",
@@ -29,6 +29,7 @@ const auth = betterAuth({
     },
 
     plugins: [
+        meshMindPasskeys(FRONTEND_URL),
         google({
             clientId: process.env["GOOGLE_CLIENT_ID"] || "",
             clientSecret: process.env["GOOGLE_CLIENT_SECRET"] || "",

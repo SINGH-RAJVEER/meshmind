@@ -1,0 +1,30 @@
+{
+    "name": "meshmind-api",
+    "main": "src/worker/index.ts",
+    "keep_vars": true,
+    "compatibility_date": "2026-12-01",
+    "compatibility_flags": ["nodejs_compat"],
+    "workers_dev": false,
+    "preview_urls": false,
+    "vars": {
+        "FRONTEND_URL": "http://localhost:8788",
+        "OPENROUTER_MODEL": "openrouter/free",
+        "RETRIEVAL_MODE": "keyword",
+        "OPENROUTER_ALLOW_PAID_MODELS": "false",
+    },
+    "send_email": [{ "name": "EMAIL" }],
+    "env": {
+        "production": {
+            "name": "meshmind-api",
+            "workers_dev": false,
+            "preview_urls": false,
+            "vars": {
+                "FRONTEND_URL": "https://meshmind-6z2.pages.dev",
+                "OPENROUTER_MODEL": "openrouter/free",
+                "RETRIEVAL_MODE": "keyword",
+                "OPENROUTER_ALLOW_PAID_MODELS": "false",
+            },
+            "send_email": [{ "name": "EMAIL" }],
+        },
+    },
+}
