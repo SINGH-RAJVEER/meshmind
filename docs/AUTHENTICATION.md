@@ -10,12 +10,21 @@ Authentication data is stored in these PostgreSQL tables:
 - `accounts`
 - `sessions`
 - `verification`
+- `passkeys`
+- `auth_rate_limits`
 
 The API does not use MongoDB, Mongoose, or JWT session storage.
 
-## Supported auth flows
+## Passkeys and email codes
+
+Apply migrations through `0005_verification_text` before using the updated API. These add passkey storage and rate limits and let PostgreSQL store long OTP identifiers and serialized passkey challenges. Both builds use Better Auth passkeys with discoverable credentials and required user verification. Open **Passkeys** in the chat sidebar after signing in to register or remove a credential. Registration requires a fresh session. On a shared device, use a passkey you control.
+
+The [Cloudflare build](CLOUDFLARE.md) uses `/api/auth` on the Pages origin. Anyone with a valid email address can request a sign-in code. The first successful verification creates the account. Subsequent sign-ins use a fresh code or an enrolled passkey. The Worker sends six digits through the Cloudflare Email binding, stores the code in hashed form, expires it after five minutes and allows three attempts. The email plugin limits sending and verification to three requests each per minute per client IP. MeshMind also blocks further requests to the same address after three sends until a minute has elapsed since the last accepted request. A blocked resend leaves the last code usable. The Worker excludes password registration and OAuth endpoints.
+
+## Standalone Bun auth flows
 
 - email and password
+- passkeys on the first configured frontend origin
 - Google OAuth
 - GitHub OAuth
 

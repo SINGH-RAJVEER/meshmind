@@ -21,7 +21,7 @@ MeshMind is an LLM-agnostic AI chat application built as a Bun monorepo. It conn
 
 - Browse the full [OpenRouter model catalog](docs/OPENROUTER_SETUP.md#model-explorer), compare pricing and context windows, save favorites, and choose a chat model.
 - Search recent chats, attach Markdown or text files, and copy streamed replies. On desktop, press Enter to send or Shift+Enter for a new line. On phones, use the send button.
-- Authenticated Sessions: Better Auth handles email/password and OAuth-backed sessions.
+- Use [passkeys](docs/AUTHENTICATION.md) for sign-in. The standalone Bun app retains password and OAuth flows. The [Workers and Pages setup](docs/CLOUDFLARE.md) uses Cloudflare Email Sending on Workers Paid for public email sign-in and connects to external PostgreSQL.
 - Search earlier messages and attached text or Markdown files using keyword and vector search with optional reranking.
 - Context Compaction: long conversations are condensed into persistent semantic memory while raw messages remain available.
 - Local Dev Stack: Nix devenv starts PostgreSQL, applies migrations, and runs the API and web app.
@@ -34,6 +34,8 @@ PostgreSQL stores server-side application data:
 - `accounts`
 - `sessions`
 - `verification`
+- `passkeys`
+- `auth_rate_limits`
 - `conversations`
 - `messages`
 - `documents`
