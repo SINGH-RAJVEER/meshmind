@@ -11,14 +11,18 @@
         "embeddings:backfill": "bun --env-file=../../.env src/scripts/backfillEmbeddings.ts"
     },
     "dependencies": {
-        "@meshmind/types": "workspace:*",
-        "@better-auth/drizzle-adapter": "1.5.3",
+        "@better-auth/drizzle-adapter": "1.7.32",
+        "@better-auth/passkey": "1.7.32",
         "@meshmind/database": "workspace:*",
-        "better-auth": "^1.5.3",
+        "@meshmind/types": "workspace:*",
+        "better-auth": "1.7.32",
         "drizzle-orm": "catalog:",
         "hono": "^4.7.5",
         "openai": "^6.25.0"
     },
     "private": true,
-    "type": "module"
+    "type": "module",
+    "devDependencies": {
+        "@cloudflare/workers-types": "^5.20261225.1"
+    }
 }

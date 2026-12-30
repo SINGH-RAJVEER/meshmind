@@ -40,6 +40,7 @@ in
 
   packages = with pkgs; [
     bunPackage
+    nodejs_24 # Runtime for Wrangler
     just
     git
     curl

@@ -6,16 +6,19 @@
     "scripts": {
         "dev": "bun --bun vite",
         "build": "bun check && bun --bun vite build",
+        "build:pages": "VITE_API_URL=/api VITE_EMAIL_CODE=true bun run build",
         "preview": "bun --bun vite preview",
         "type-check": "bun check",
         "clean": "rm -rf dist"
     },
     "dependencies": {
+        "@better-auth/passkey": "1.7.32",
         "@fontsource-variable/dm-sans": "^5.3.1",
         "@fontsource-variable/fraunces": "^5.3.2",
         "@meshmind/types": "workspace:*",
         "@solidjs/router": "^0.13.3",
         "axios": "^1.8.2",
+        "better-auth": "1.7.32",
         "lucide-solid": "^0.542.0",
         "marked": "^12.0.0",
         "solid-js": "^1.8.18"
